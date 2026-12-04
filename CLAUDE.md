@@ -72,8 +72,20 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `d
   `services/subscriptions.make_invoice` creates the invoice for `next_invoice_date`..period end (sets
   `Invoice.subscription/period_start/period_end`), issues it if `auto_issue`, and moves the date on.
   **`manage.py bill_subscriptions` must run daily** (cron / Task Scheduler) to bill what has fallen due.
-  "Paid through" = latest `period_end` of a paid invoice.
+  "Paid through" = latest `paid_until` of its invoices (see installments below).
 - `Subscription.external_ref` is the customer's ID inside the product, so the product's app can match its users.
+- Products are made with `ProductForm` (name, code, status), client/internal work with `ProjectForm`; the kind is
+  fixed at creation (`projects.forms.form_for`).
+- `billing.ProductPlan` (+ `PlanLine`): a product's priced plans (`services/plans.py`). A subscription on a plan copies
+  its lines and interval when it starts; with no plan it is **custom** (own lines). A plan's new price reaches
+  existing subscribers only with `update_subscribers=True`, from their next invoice.
+- Paying ahead: `subscriptions.invoice_ahead` makes one invoice for N periods and moves `next_invoice_date` past them.
+- Installments (`InvoiceInstallment`: label, due date, amount, optional percent). Any invoice can have a payment
+  schedule from the editor ("Pay in installments": e.g. 50% deposit now, balance on delivery;
+  `invoices.set_installments`, parts must come to the total). `Subscription.installments` (must divide the
+  period's months) makes equal parts on each of its invoices. At issue, parts are re-fitted to the final total. `Invoice.refresh_payments` keeps `due_date` = the first unpaid
+  installment (so "overdue" means behind schedule) and `paid_until` = the part of the period paid for, in proportion.
+  "Paid through" = max `paid_until`.
 
 ### API (apps/api, django-ninja)
 - Read-only JSON at `/api/v1/` (mounted in `dakdot/urls.py`, outside the appsConfig namespaces so ninja's

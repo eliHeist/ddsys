@@ -1,3 +1,5 @@
+from functools import partial
+
 from django import forms
 from django.contrib.auth import get_user_model
 
@@ -7,20 +9,57 @@ from .models import Project, ProjectSecret
 
 
 class ProjectForm(Styled, forms.ModelForm):
+    """Client work or an internal project. The kind is fixed by the page that creates it (?kind=internal) and
+    never changes on edit; internal projects have no client field. Products use ProductForm."""
+
     class Meta:
         model = Project
-        fields = ("kind", "title", "code", "client", "status", "lead", "start_date", "due_date", "description")
+        fields = ("title", "client", "status", "lead", "start_date", "due_date", "description")
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "due_date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"rows": 3}),
         }
 
+    def __init__(self, *args, kind=Project.Kind.CLIENT, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.kind = self.instance.kind if self.instance.pk else kind
+        if self.instance.kind == Project.Kind.INTERNAL:
+            del self.fields["client"]
+        else:
+            self.fields["client"].required = True
+            self.fields["client"].queryset = self.fields["client"].queryset.filter(is_active=True)
+            self.fields["client"].help_text = ""
+        self.fields["lead"].queryset = get_user_model().objects.filter(staff__is_active=True)
+
+
+class ProductForm(Styled, forms.ModelForm):
+    """One of Dakdot's own products: a name, its code and whether it is still sold. No client, lead or dates."""
+
+    STATUSES = [(Project.Status.ACTIVE, "Active"), (Project.Status.ON_HOLD, "On hold"),
+                (Project.Status.COMPLETED, "Retired")]
+
+    status = forms.ChoiceField(choices=STATUSES, initial=Project.Status.ACTIVE)
+
+    class Meta:
+        model = Project
+        fields = ("title", "code", "status", "description")
+        labels = {"title": "Name"}
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["client"].queryset = self.fields["client"].queryset.filter(is_active=True)
-        self.fields["client"].empty_label = "None (Dakdot's own work)"
-        self.fields["lead"].queryset = get_user_model().objects.filter(staff__is_active=True)
+        self.instance.kind = Project.Kind.PRODUCT
+        self.fields["code"].required = True
+        self.fields["code"].help_text = ("A short fixed key, e.g. dotscholar. The product's app sees it through "
+                                         "the API, so avoid changing it once the app uses it.")
+
+
+def form_for(kind):
+    """The form class for a project of this kind."""
+    if kind == Project.Kind.PRODUCT:
+        return ProductForm
+    return partial(ProjectForm, kind=kind)
 
 
 class SecretForm(Styled, forms.ModelForm):

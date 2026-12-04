@@ -42,13 +42,33 @@ def replace_lines(document, line_model, parent_field, specs):
     document.recalculate()
 
 
-def copy_lines(source, line_model, parent_field, target):
-    """Copy a quotation's or subscription's lines onto a new draft and total it."""
+def clone_lines(source, line_model, parent_field, target):
+    """Copy `source`'s lines (a plan's, a quotation's, a subscription's) onto `target`."""
     line_model.objects.bulk_create([
         line_model(**{parent_field: target}, sort_order=line.sort_order,
                    **{f: getattr(line, f) for f in LINE_FIELDS})
         for line in source.lines.all()
     ])
+
+
+def copy_lines(source, line_model, parent_field, target):
+    """Copy a quotation's or subscription's lines onto a new draft and total it."""
+    clone_lines(source, line_model, parent_field, target)
+    target.recalculate()
+
+
+def copy_lines_times(source, line_model, parent_field, target, times):
+    """Copy lines for `times` periods at once: quantities (or a fixed amount) multiplied, then total."""
+    rows = []
+    for line in source.lines.all():
+        fields = {f: getattr(line, f) for f in LINE_FIELDS}
+        if line.is_lump_sum:
+            fields["unit_price"] *= times
+            fields["note"] = (f"{fields['note']} · " if fields["note"] else "") + f"{times} periods"
+        else:
+            fields["quantity"] *= times
+        rows.append(line_model(**{parent_field: target}, sort_order=line.sort_order, **fields))
+    line_model.objects.bulk_create(rows)
     target.recalculate()
 
 

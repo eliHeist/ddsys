@@ -1,12 +1,29 @@
 from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import Allocation, Invoice, InvoiceLine, Quotation, QuotationLine, Receipt
+from .models import Allocation, Invoice, InvoiceInstallment, InvoiceLine, PlanLine, ProductPlan, Quotation, QuotationLine, Receipt
 
 
 class InvoiceLineInline(admin.TabularInline):
     model = InvoiceLine
     extra = 0
+
+
+class InvoiceInstallmentInline(admin.TabularInline):
+    model = InvoiceInstallment
+    extra = 0
+
+
+class PlanLineInline(admin.TabularInline):
+    model = PlanLine
+    extra = 0
+
+
+@admin.register(ProductPlan)
+class ProductPlanAdmin(SimpleHistoryAdmin):
+    list_display = ("name", "product", "code", "interval_months", "is_active")
+    list_filter = ("is_active", "product")
+    inlines = (PlanLineInline,)
 
 
 class QuotationLineInline(admin.TabularInline):
@@ -20,7 +37,7 @@ class InvoiceAdmin(SimpleHistoryAdmin):
     list_display = ("label", "client", "date", "status", "total", "amount_paid")
     list_filter = ("status",)
     search_fields = ("number", "client__name")
-    inlines = (InvoiceLineInline,)
+    inlines = (InvoiceLineInline, InvoiceInstallmentInline)
     readonly_fields = ("number", "status", "total", "amount_paid", "issued_at", "voided_at")
 
 

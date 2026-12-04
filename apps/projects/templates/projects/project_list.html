@@ -13,6 +13,6 @@
   </c-page-header>
 {% endif %}
 <c-list-toolbar target="project-rows" q="{{ q }}" status="{{ status }}" placeholder="Search name{% if not products %} or client{% endif %}"
-  :tabs="[('open', 'Open'), ('completed', 'Completed'), ('cancelled', 'Cancelled'), ('all', 'All')]" />
+  :tabs="{% if products %}[('open', 'Live'), ('completed', 'Retired'), ('all', 'All')]{% else %}[('open', 'Open'), ('completed', 'Completed'), ('cancelled', 'Cancelled'), ('all', 'All')]{% endif %}" />
 <c-section>{% include "projects/partials/_project_rows.html" %}</c-section>
 {% endblock %}

@@ -75,7 +75,8 @@ async def quotation_decide(request, pk, answer):
 async def quotation_convert(request, pk):
     quotation = await aget_object_or_404(Quotation, pk=pk)
     invoice = await quotations.convert_to_invoice(quotation, request.actor)
-    return redirect_with_message(request, reverse("billing:invoice", args=[invoice.pk]), "Draft invoice made from the quotation. Check it, then issue it.")
+    return redirect_with_message(request, reverse("billing:invoice-edit", args=[invoice.pk]),
+                                 f"Draft invoice started from {quotation.label}. Change what you need, save, then issue it.")
 
 
 @staff_required()

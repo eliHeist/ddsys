@@ -31,6 +31,8 @@ class Subscription(TimeStampedModel):
     client = models.ForeignKey("clients.Client", on_delete=models.PROTECT, related_name="subscriptions")
     project = models.ForeignKey("projects.Project", null=True, blank=True, on_delete=models.PROTECT,
                                 related_name="subscriptions", help_text="Usually the product being paid for")
+    plan = models.ForeignKey("billing.ProductPlan", null=True, blank=True, on_delete=models.PROTECT,
+                             related_name="subscriptions", help_text="Empty for a custom subscription with its own lines")
     title = models.CharField(max_length=150, help_text='e.g. "School system - Standard plan" or "Website hosting"')
     interval_months = models.PositiveSmallIntegerField("Bill", choices=Interval.choices, default=Interval.MONTHLY)
     start_date = models.DateField()
@@ -38,6 +40,8 @@ class Subscription(TimeStampedModel):
     end_date = models.DateField(null=True, blank=True, help_text="Leave empty to continue until ended")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     auto_issue = models.BooleanField(default=False, help_text="Issue each invoice straight away instead of leaving a draft")
+    installments = models.PositiveSmallIntegerField(
+        default=1, help_text="Parts each invoice may be paid in, spread evenly over its period (1 = all at once)")
     due_days = models.PositiveSmallIntegerField(default=7, help_text="Days the client has to pay each invoice")
     currency = models.CharField(max_length=3, default="UGX")
     external_ref = models.CharField("ID in the product", max_length=80, blank=True,
@@ -65,6 +69,10 @@ class Subscription(TimeStampedModel):
     @property
     def monthly_value(self):
         return (self.amount / self.interval_months).quantize(Decimal("1"))
+
+    @property
+    def is_custom(self):
+        return self.plan_id is None
 
     @property
     def next_period_end(self):

@@ -49,6 +49,23 @@
       get total() { return this.rows.reduce((t, r) => t + this.amount(r), 0); },
       fmt(n) { return Math.round(n).toLocaleString('en-US'); },
     }));
+
+    // An invoice's payment schedule (billing/partials/_schedule_editor.html). Reads `linesTotal` from the form's
+    // scope, which the line editor keeps up to date. A share is "50%" or an amount; read back by
+    // billing.forms.parse_installments.
+    Alpine.data('scheduleEditor', (initial, today) => ({
+      rows: (initial && initial.length) ? initial
+        : [{ label: 'Deposit', due: today, share: '50%' }, { label: 'Balance', due: '', share: '50%' }],
+      add() { this.rows.push({ label: '', due: '', share: '' }); },
+      remove(i) { this.rows.splice(i, 1); },
+      amount(r) {
+        const s = String(r.share || '').trim();
+        if (s.endsWith('%')) return Math.floor(this.linesTotal * (parseFloat(s) || 0) / 100);
+        return parseFloat(s.replace(/,/g, '')) || 0;
+      },
+      get left() { return this.linesTotal - this.rows.reduce((t, r) => t + this.amount(r), 0); },
+      fmt(n) { return Math.round(n).toLocaleString('en-US'); },
+    }));
   });
 
   // Value of a project secret: POST so it is never cached or prefetched; the server logs who asked.

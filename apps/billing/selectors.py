@@ -1,9 +1,9 @@
 from decimal import Decimal
 
-from django.db.models import DecimalField, F, Max, Prefetch, Q, Sum, Value
+from django.db.models import Count, DecimalField, F, Max, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
-from .models import Allocation, Invoice, Quotation, Receipt, Subscription
+from .models import Allocation, Invoice, ProductPlan, Quotation, Receipt, Subscription
 
 INVOICE_FILTERS = {"open": Invoice.OPEN, "paid": (Invoice.Status.PAID,), "draft": (Invoice.Status.DRAFT,),
                    "void": (Invoice.Status.VOID,)}
@@ -78,7 +78,7 @@ async def outstanding():
 
 async def invoice_detail(pk):
     return await Invoice.objects.select_related("client", "project", "quotation", "subscription", "created_by").prefetch_related(
-        "lines", Prefetch("allocations", queryset=Allocation.objects.select_related("receipt__account")
+        "lines", "installments", Prefetch("allocations", queryset=Allocation.objects.select_related("receipt__account")
                           .filter(receipt__status=Receipt.Status.VALID))).aget(pk=pk)
 
 
@@ -98,8 +98,8 @@ SUBSCRIPTION_FILTERS = {"active": (Subscription.Status.ACTIVE,), "paused": (Subs
 
 
 def subscriptions_for(status="", query="", project_id=""):
-    subscriptions = (Subscription.objects.select_related("client", "project").prefetch_related("lines")
-                     .annotate(paid_through=Max("invoices__period_end", filter=Q(invoices__status=Invoice.Status.PAID))))
+    subscriptions = (Subscription.objects.select_related("client", "project", "plan").prefetch_related("lines")
+                     .annotate(paid_through=Max("invoices__paid_until")))
     if status in SUBSCRIPTION_FILTERS:
         subscriptions = subscriptions.filter(status__in=SUBSCRIPTION_FILTERS[status])
     if project_id:
@@ -120,3 +120,10 @@ async def product_subscriptions(project):
     active = [s for s in rows if s.status == Subscription.Status.ACTIVE]
     return {"subscriptions": rows, "active_count": len(active),
             "monthly": sum((s.monthly_value for s in active), Decimal(0))}
+
+
+async def product_plans(project):
+    """A product's plans, offered ones first, each with `.subscriber_count` (subscriptions not ended)."""
+    plans = (ProductPlan.objects.filter(product=project).prefetch_related("lines")
+             .annotate(subscriber_count=Count("subscriptions", filter=~Q(subscriptions__status=Subscription.Status.ENDED))))
+    return {"plans": [p async for p in plans]}

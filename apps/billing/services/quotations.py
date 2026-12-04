@@ -79,7 +79,10 @@ def decide_quotation(quotation, by, *, accepted):
 @service
 @transaction.atomic
 def convert_to_invoice(quotation, by):
-    """Copy an issued or accepted quotation's lines into a new draft invoice. Accepts the quotation if needed."""
+    """Start a draft invoice from an issued or accepted quotation: its client, project, lines and notes copied
+    for speed. From then on it is an ordinary draft, edited and issued like any other (a schedule, other
+    lines, even another client). Accepts the quotation if needed. Deposits paid on the quotation are applied
+    when the invoice is issued."""
     require_role(by, *EVERYONE)
     quotation = _lock(quotation)
     if quotation.status not in (Status.ISSUED, Status.ACCEPTED):

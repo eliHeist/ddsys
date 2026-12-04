@@ -1,5 +1,6 @@
 from django.shortcuts import aget_object_or_404
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.billing import selectors
@@ -32,7 +33,7 @@ async def invoice_detail(request, pk):
     if invoice.amount_paid:
         void["message"] += f" The {invoice.amount_paid:,.0f} paid towards it goes back to {invoice.client} as credit."
     return await arender(request, "billing/invoice_detail.html", {
-        "doc": invoice, "credit": credit,
+        "doc": invoice, "credit": credit, "today": timezone.localdate(),
         "payment_dialog": payment_dialog(invoice, accounts) if invoice.is_open else None,
         "apply_dialog": apply_credit_dialog(invoice, credit) if credit > 0 else None,
         "void_dialog": void,

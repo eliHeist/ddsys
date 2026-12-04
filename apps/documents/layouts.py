@@ -35,6 +35,17 @@ def billing_document(doc):
         rows += [("Paid", num(doc.amount_paid), False), ("Balance Due", num(doc.balance), True)]
     pdf.totals(rows)
 
+    parts = doc.installment_rows() if is_invoice else []
+    if parts:
+        pdf.section_title("Payment schedule")
+        pdf.font(9)
+        for n, part in enumerate(parts, 1):
+            state = "paid" if part.paid >= part.amount else (f"{num(part.paid)} paid" if part.paid else "")
+            name = f"{part.label}: " if part.label else ""
+            pdf.cell(0, 5, f"{n}.  {name}{num(part.amount)}  due {_date(part.due_date)}" + (f"  ({state})" if state else ""),
+                     new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1)
+
     if doc.notes:
         pdf.section_title("Notes")
         pdf.font(9)

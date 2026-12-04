@@ -1,7 +1,7 @@
 {% load ui %}
 {# Rows of a quotation or invoice. Alpine keeps them (lineEditor in core/_scripts.html); they post as repeated #}
 {# description / note / quantity / unit_price / lump_sum fields, read back by billing.forms.parse_lines. #}
-<div x-data='lineEditor({{ rows|jsattr }})' class="grid gap-3">
+<div x-data='lineEditor({{ rows|jsattr }})' x-effect="$dispatch('lines-total', total)" class="grid gap-3">
   <div class="hidden grid-cols-[minmax(0,1fr)_6rem_8rem_8rem_5.5rem] gap-2 px-1 text-xs font-medium text-muted md:grid">
     <span>Description</span><span class="text-right">Qty</span><span class="text-right">Price</span><span class="text-right">Amount</span><span></span>
   </div>

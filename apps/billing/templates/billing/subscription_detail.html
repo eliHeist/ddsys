@@ -14,6 +14,7 @@
     <c-ui.button href="{% url 'billing:subscription-edit' sub.pk %}">{% icon "edit" %} Edit</c-ui.button>
     {% if sub.status == "active" %}
       <c-ui.button hx-post="{% url 'billing:subscription-pause' sub.pk %}" hx-confirm="Pause? No invoices are made until you resume it.">Pause</c-ui.button>
+      <c-ui.button @click='$dispatch("open-dialog", {{ ahead_dialog|jsattr }})'>{% icon "calendar" %} Longer period</c-ui.button>
       <c-ui.button variant="primary" hx-post="{% url 'billing:subscription-invoice-now' sub.pk %}"
         hx-confirm="Make the invoice for {{ sub.next_invoice_date|date:'d/m/Y' }} to {{ sub.next_period_end|date:'d/m/Y' }} now?">{% icon "receipt" %} Invoice now</c-ui.button>
     {% else %}
@@ -40,7 +41,7 @@
           {% for i in invoices %}
             <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
               <div><a class="link" href="{% url 'billing:invoice' i.pk %}">{{ i.label }}</a>
-                <span class="block text-xs text-muted">{{ i.period_start|date:"d/m/Y" }} to {{ i.period_end|date:"d/m/Y" }}</span></div>
+                <span class="block text-xs text-muted">{{ i.period_start|date:"d/m/Y" }} to {{ i.period_end|date:"d/m/Y" }}{% if i.paid_until and i.status == "partial" %} · paid until {{ i.paid_until|date:"d/m/Y" }}{% endif %}</span></div>
               <div class="flex items-center gap-3"><c-status status="{{ i.status }}" label="{{ i.get_status_display }}" size="sm" /><span class="tabular-nums">{{ i.total|number }}</span></div>
             </li>
           {% endfor %}
@@ -53,6 +54,8 @@
   <aside>
     <c-section title="Details" :padded="True">
       <dl class="grid gap-2 text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-muted">Plan</dt><dd>{% if sub.plan %}<a class="link" href="{% url 'projects:detail' sub.plan.product_id %}#plans">{{ sub.plan.name }}</a>{% else %}Custom{% endif %}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-muted">Each invoice paid</dt><dd>{% if sub.installments > 1 %}In {{ sub.installments }} installments{% else %}All at once{% endif %}</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-muted">Started</dt><dd>{{ sub.start_date|date:"d/m/Y" }}</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-muted">Ends</dt><dd>{{ sub.end_date|date:"d/m/Y"|default:"When ended" }}</dd></div>
         <div class="flex justify-between gap-3"><dt class="text-muted">Invoices</dt><dd>{% if sub.auto_issue %}Issued automatically{% else %}Made as drafts to check{% endif %}</dd></div>

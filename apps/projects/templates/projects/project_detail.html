@@ -22,6 +22,7 @@
 {% include "projects/partials/_money_summary.html" %}
 
 <div class="grid gap-4 lg:grid-cols-2">
+  {% if project.is_product %}{% include "billing/partials/_plan_list.html" %}{% endif %}
   {% if project.is_product or subscriptions %}
     <c-section title="{% if project.is_product %}Subscribers{% else %}Subscriptions{% endif %}" count="{{ subscriptions|length }}" class="lg:col-span-2">
       {% if subscriptions %}

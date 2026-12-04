@@ -2,17 +2,36 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <c-page-header title="{{ title }}" back_url="{{ cancel_url }}" back_label="Back"
-  subtitle="The lines go on every invoice it makes. Changes apply from the next invoice." />
-<form method="post" hx-post="" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  subtitle="On a plan, the plan sets the price. Custom, the lines below go on every invoice. Changes apply from the next invoice." />
+<form method="post" hx-post="" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
+  x-data="{ plan: '{{ form.plan.value|default_if_none:'' }}' }">
   {% csrf_token %}
   <div class="grid content-start gap-4">
     <div id="form-errors" class="text-sm empty:hidden" role="alert"></div>
-    <c-section title="Each invoice" :padded="True">{% include "billing/partials/_line_editor.html" %}</c-section>
+    {# x-if, not x-show: hidden line inputs are still required and would block the form #}
+    <template x-if="!plan">
+      <c-section title="Each invoice" :padded="True">{% include "billing/partials/_line_editor.html" %}</c-section>
+    </template>
+    <template x-if="plan">
+      <c-section title="Each invoice" :padded="True">
+        <p class="text-sm text-muted">
+          {% if sub.plan_id %}It keeps its current price while it stays on its plan. Moving to another plan takes that plan's price and billing period.
+          {% else %}The plan's price and billing period are copied when you save. Later price changes on the plan reach this subscriber only if they are pushed to its subscribers.{% endif %}
+          Choose <strong class="text-fg">Custom</strong> to set a price of its own.
+        </p>
+      </c-section>
+    </template>
   </div>
   <aside class="grid content-start gap-4">
     <c-section title="Details" :padded="True">
       <div class="grid gap-4">
-        {% for field in form %}{% include "billing/partials/_field.html" %}{% endfor %}
+        {% for field in form %}
+          {% if field.name == "project" or field.name == "interval_months" %}
+            <div x-show="!plan">{% include "billing/partials/_field.html" %}</div>
+          {% else %}
+            {% include "billing/partials/_field.html" %}
+          {% endif %}
+        {% endfor %}
       </div>
     </c-section>
     <div class="flex justify-end gap-2">

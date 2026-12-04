@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import invoices, quotations, receipts, subscriptions
+from .views import invoices, plans, quotations, receipts, subscriptions
 
 app_name = "billing"
 
@@ -31,9 +31,13 @@ urlpatterns = [
     path("subscriptions/<int:pk>/", subscriptions.subscription_detail, name="subscription"),
     path("subscriptions/<int:pk>/edit/", subscriptions.subscription_edit, name="subscription-edit"),
     path("subscriptions/<int:pk>/invoice-now/", subscriptions.subscription_invoice_now, name="subscription-invoice-now"),
+    path("subscriptions/<int:pk>/invoice-ahead/", subscriptions.subscription_invoice_ahead, name="subscription-invoice-ahead"),
     path("subscriptions/<int:pk>/pause/", subscriptions.subscription_status, {"status": "paused"}, name="subscription-pause"),
     path("subscriptions/<int:pk>/resume/", subscriptions.subscription_status, {"status": "active"}, name="subscription-resume"),
     path("subscriptions/<int:pk>/end/", subscriptions.subscription_status, {"status": "ended"}, name="subscription-end"),
+
+    path("plans/new/<int:product_pk>/", plans.plan_create, name="plan-new"),
+    path("plans/<int:pk>/edit/", plans.plan_edit, name="plan-edit"),
 
     path("receipts/", receipts.receipt_list, name="receipts"),
     path("receipts/<int:pk>/", receipts.receipt_detail, name="receipt"),

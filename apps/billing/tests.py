@@ -161,6 +161,21 @@ class BillingFlowTests(TestCase):
         with self.assertRaises(ValidationError):
             quotations.convert_to_invoice.sync(quotation, self.staff)
 
+    def test_invoice_from_quotation_is_an_ordinary_draft(self):
+        quotation = quotations.issue_quotation.sync(
+            quotations.create_quotation.sync(self.staff, client=self.client_, lines=OLYMPUS_LINES), self.staff)
+        invoice = quotations.convert_to_invoice.sync(quotation, self.staff)
+        today = self.today
+        invoice = invoices.update_invoice.sync(
+            invoice, self.staff, client=self.client_, lines=OLYMPUS_LINES[:2] + [{"description": "Extra banner", "unit_price": "100000"}],
+            installments=[{"label": "Deposit", "due_date": today, "percent": Decimal(50)},
+                          {"label": "Balance", "due_date": today + timedelta(days=30), "percent": Decimal(50)}])
+        self.assertEqual((invoice.lines.count(), invoice.installments.count(), invoice.quotation_id), (3, 2, quotation.pk))
+        other = Client.objects.create(name="Another school")
+        invoice = invoices.update_invoice.sync(invoice, self.staff, client=other, lines=OLYMPUS_LINES)
+        invoice.refresh_from_db()
+        self.assertEqual((invoice.client, invoice.quotation_id), (other, None))  # no longer that quotation's invoice
+
 
 class CreditTests(TestCase):
     """Deposits: money before the invoice, kept as the client's credit and applied later."""
@@ -439,3 +454,189 @@ class SubscriptionTests(TestCase):
         from apps.core.dates import add_months, period_end
         self.assertEqual(add_months(date(2026, 1, 31), 1), date(2026, 2, 28))
         self.assertEqual(period_end(date(2026, 1, 15), 12), date(2027, 1, 14))
+
+
+class PlanTests(TestCase):
+    """Product plans, custom subscriptions, paying ahead and paying in installments."""
+
+    def setUp(self):
+        from apps.billing.services import plans, subscriptions
+        from apps.projects.models import Project
+        self.plans, self.subs = plans, subscriptions
+        self.finance = make_user(StaffProfile.Role.FINANCE, "finance@dakdot.com")
+        self.product = Project.objects.create(title="School SaaS", kind=Project.Kind.PRODUCT, code="school-saas")
+        self.school = Client.objects.create(name="Olympus Pre-school")
+        self.momo = Account.objects.create(name="MoMo", opening_date=date(2026, 1, 1))
+        self.standard = plans.create_plan.sync(
+            self.finance, product=self.product, name="Standard", code="standard", interval_months=1,
+            lines=[{"description": "Standard plan", "unit_price": "150000"}])
+        self.yearly = plans.create_plan.sync(
+            self.finance, product=self.product, name="Yearly", code="yearly", interval_months=12,
+            lines=[{"description": "School system, one year", "unit_price": "1200000"}])
+
+    def subscribe(self, plan=None, start=date(2026, 1, 1), **extra):
+        return self.subs.create_subscription.sync(self.finance, client=self.school, plan=plan, start_date=start, **extra)
+
+    def pay(self, invoice, amount):
+        return receipts.record_payment.sync(invoice, self.finance, amount=amount, date=self.today(), account=self.momo)
+
+    def today(self):
+        return timezone.localdate()
+
+    def test_plan_gives_price_interval_product_and_title(self):
+        sub = self.subscribe(self.yearly)
+        self.assertEqual((sub.project, sub.interval_months, sub.title, sub.amount),
+                         (self.product, 12, "School SaaS - Yearly", 1200000))
+        self.assertFalse(sub.is_custom)
+
+    def test_custom_subscription_keeps_its_own_lines(self):
+        sub = self.subscribe(project=self.product, title="Olympus special", interval_months=3,
+                             lines=[{"description": "Discounted plan", "unit_price": "300000"}])
+        self.assertTrue(sub.is_custom)
+        self.assertEqual((sub.amount, sub.interval_months), (300000, 3))
+        with self.assertRaises(ValidationError):  # custom needs a title
+            self.subscribe(project=self.product, lines=[{"description": "x", "unit_price": "1"}])
+
+    def test_new_price_reaches_subscribers_only_when_pushed(self):
+        sub = self.subscribe(self.standard)
+        new_price = [{"description": "Standard plan", "unit_price": "180000"}]
+        changed = self.plans.update_plan.sync(self.standard, self.finance, name="Standard", code="standard",
+                                              interval_months=1, lines=new_price)
+        sub.refresh_from_db()
+        self.assertEqual((changed, sub.amount, self.standard.amount), (0, 150000, 180000))
+        # editing the subscription on the same plan keeps its price
+        self.subs.update_subscription.sync(sub, self.finance, client=self.school, plan=self.standard,
+                                           start_date=sub.start_date, notes="Pays by MoMo")
+        sub.refresh_from_db()
+        self.assertEqual(sub.amount, 150000)
+        changed = self.plans.update_plan.sync(self.standard, self.finance, name="Standard", code="standard",
+                                              interval_months=1, lines=new_price, update_subscribers=True)
+        sub.refresh_from_db()
+        self.assertEqual((changed, sub.amount), (1, 180000))
+
+    def test_retired_plan_takes_no_new_subscribers_and_codes_are_unique(self):
+        self.plans.update_plan.sync(self.standard, self.finance, name="Standard", code="standard", interval_months=1,
+                                    lines=[{"description": "Standard", "unit_price": "150000"}], is_active=False)
+        with self.assertRaises(ValidationError):
+            self.subscribe(self.standard)
+        with self.assertRaises(ValidationError):
+            self.plans.create_plan.sync(self.finance, product=self.product, name="Again", code="yearly",
+                                        interval_months=1, lines=[{"description": "x", "unit_price": "1"}])
+
+    def test_paying_ahead_covers_several_periods(self):
+        sub = self.subscribe(self.standard, start=date(2026, 3, 1))
+        invoice = self.subs.invoice_ahead.sync(sub, self.finance, periods=6)
+        self.assertEqual((invoice.period_start, invoice.period_end, invoice.total),
+                         (date(2026, 3, 1), date(2026, 8, 31), 900000))
+        sub.refresh_from_db()
+        self.assertEqual(sub.next_invoice_date, date(2026, 9, 1))
+        self.assertEqual(self.subs.bill_due_subscriptions(date(2026, 8, 31)), ([], []))  # nothing more until September
+
+    def test_installments_schedule_due_dates_and_coverage(self):
+        start = self.today() - timedelta(days=10)
+        sub = self.subscribe(self.yearly, start=start, installments=3, due_days=7, auto_issue=True)
+        invoice = self.subs.invoice_now.sync(sub, self.finance)
+        parts = list(invoice.installments.all())
+        self.assertEqual([p.amount for p in parts], [400000, 400000, 400000])
+        from apps.core.dates import add_months
+        self.assertEqual([p.due_date for p in parts][1:], [add_months(start, 4) + timedelta(days=7),
+                                                           add_months(start, 8) + timedelta(days=7)])
+        self.assertGreaterEqual(parts[0].due_date, invoice.date)  # never overdue on the day it is issued
+        self.assertEqual(invoice.due_date, parts[0].due_date)
+
+        self.pay(invoice, 400000)  # first installment: on schedule, a third of the year covered
+        invoice.refresh_from_db()
+        self.assertEqual((invoice.status, invoice.due_date), (Invoice.Status.PARTIAL, parts[1].due_date))
+        days = (invoice.period_end - invoice.period_start).days + 1
+        self.assertEqual(invoice.paid_until, invoice.period_start + timedelta(days=days // 3 - 1))
+
+        self.pay(invoice, 800000)
+        invoice.refresh_from_db()
+        self.assertEqual((invoice.status, invoice.paid_until), (Invoice.Status.PAID, invoice.period_end))
+
+    def test_installments_must_split_the_period_evenly(self):
+        with self.assertRaises(ValidationError):
+            self.subscribe(self.standard, installments=3)  # a month can't be split
+        with self.assertRaises(ValidationError):
+            self.subscribe(self.yearly, installments=5)
+        sub = self.subscribe(self.standard)
+        invoice = self.subs.invoice_ahead.sync(sub, self.finance, periods=3, installments=3)  # 3 months in 3
+        self.assertEqual(invoice.installments.count(), 3)
+
+    def test_draft_installments_follow_edited_total_when_issued(self):
+        sub = self.subscribe(self.yearly, installments=2)
+        invoice = self.subs.invoice_now.sync(sub, self.finance)  # a draft
+        invoices.update_invoice.sync(invoice, self.finance, client=self.school, project=self.product,
+                                     lines=[{"description": "One year, discounted", "unit_price": "1000001"}])
+        invoice = invoices.issue_invoice.sync(invoice, self.finance)
+        self.assertEqual([p.amount for p in invoice.installments.all()], [500000, 500001])
+
+    def test_void_clears_coverage(self):
+        sub = self.subscribe(self.standard, start=self.today(), auto_issue=True)
+        invoice = self.subs.invoice_now.sync(sub, self.finance)
+        self.pay(invoice, 150000)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.paid_until, invoice.period_end)
+        invoices.void_invoice.sync(invoice, self.finance, reason="Wrong client")
+        invoice.refresh_from_db()
+        self.assertIsNone(invoice.paid_until)
+
+
+class InvoiceScheduleTests(TestCase):
+    """Project invoices paid as a deposit and a balance (or any parts with their own due dates)."""
+
+    def setUp(self):
+        from apps.projects.models import Project
+        self.finance = make_user(StaffProfile.Role.FINANCE, "finance@dakdot.com")
+        self.client_ = Client.objects.create(name="Olympus Pre-school")
+        self.project = Project.objects.create(title="Graduation", kind=Project.Kind.CLIENT, client=self.client_)
+        self.momo = Account.objects.create(name="MoMo", opening_date=date(2026, 1, 1))
+        self.today = timezone.localdate()
+        self.lines = [{"description": "Graduation package", "unit_price": "1000001"}]
+
+    def draft(self, schedule):
+        return invoices.create_invoice.sync(self.finance, client=self.client_, project=self.project, lines=self.lines,
+                                            installments=schedule)
+
+    def test_percent_shares_follow_the_total_and_absorb_rounding(self):
+        later = self.today + timedelta(days=30)
+        invoice = self.draft([{"label": "Balance", "due_date": later, "percent": Decimal(50)},
+                              {"label": "Deposit", "due_date": self.today, "percent": Decimal(50)}])
+        parts = list(invoice.installments.all())
+        self.assertEqual([(p.label, p.amount) for p in parts], [("Deposit", 500000), ("Balance", 500001)])  # by date
+        self.assertEqual(invoice.due_date, self.today)
+        invoices.update_invoice.sync(invoice, self.finance, client=self.client_, project=self.project,
+                                     lines=[{"description": "Bigger package", "unit_price": "2000000"}])
+        invoice = invoices.issue_invoice.sync(invoice, self.finance)
+        self.assertEqual([p.amount for p in invoice.installments.all()], [1000000, 1000000])  # shares kept
+        self.assertEqual(invoice.installments.last().share_label, "50%")
+
+    def test_amounts_must_add_up(self):
+        with self.assertRaises(ValidationError):
+            self.draft([{"due_date": self.today, "amount": "400000"}, {"due_date": self.today, "amount": "400000"}])
+        with self.assertRaises(ValidationError):  # one part is not a schedule
+            self.draft([{"due_date": self.today, "percent": Decimal(100)}])
+        with self.assertRaises(ValidationError):
+            self.draft([{"due_date": None, "amount": "500001"}, {"due_date": self.today, "amount": "500000"}])
+        invoice = self.draft([{"due_date": self.today, "amount": "300000"}, {"due_date": self.today, "percent": Decimal(70)}])
+        self.assertEqual(sorted(p.amount for p in invoice.installments.all()), [300000, 700001])
+
+    def test_deposit_paid_first_then_balance_falls_due(self):
+        receipts.record_deposit.sync(self.client_, self.finance, amount=500000, date=self.today, account=self.momo,
+                                     project=self.project)
+        later = self.today + timedelta(days=30)
+        invoice = self.draft([{"label": "Deposit", "due_date": self.today, "percent": Decimal(50)},
+                              {"label": "Balance", "due_date": later, "percent": Decimal(50)}])
+        invoice = invoices.issue_invoice.sync(invoice, self.finance)
+        invoice.refresh_from_db()
+        # the deposit paid the first part; what's left is due with the balance, so nothing is overdue
+        self.assertEqual((invoice.status, invoice.amount_paid, invoice.due_date), (Invoice.Status.PARTIAL, 500000, later))
+        receipts.record_payment.sync(invoice, self.finance, amount=500001, date=self.today, account=self.momo)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, Invoice.Status.PAID)
+
+    def test_removing_the_schedule(self):
+        invoice = self.draft([{"due_date": self.today, "percent": Decimal(50)}, {"due_date": self.today, "percent": Decimal(50)}])
+        invoices.update_invoice.sync(invoice, self.finance, client=self.client_, project=self.project, lines=self.lines,
+                                     installments=[])
+        self.assertFalse(invoice.installments.exists())

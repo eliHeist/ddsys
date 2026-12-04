@@ -31,6 +31,29 @@ class ProductOut(Schema):
     status: str
     active_subscriptions: int
     monthly_value: Decimal
+    plans: list[PlanOut]
+
+
+class PlanOut(Schema):
+    """One of the product's plans. `code` is what your app checks to decide what a customer may use."""
+
+    id: int
+    code: str
+    name: str
+    interval_months: int
+    is_active: bool
+    amount: Decimal
+    lines: list[LineOut]
+
+    @staticmethod
+    def resolve_lines(obj):
+        return list(obj.lines.all())
+
+
+class PlanRefOut(Schema):
+    id: int
+    code: str
+    name: str
 
 
 class SubscriptionOut(Schema):
@@ -38,7 +61,9 @@ class SubscriptionOut(Schema):
     external_ref: str
     title: str
     status: str
+    plan: PlanRefOut | None  # None: a custom subscription with its own price
     interval_months: int
+    installments: int
     start_date: date
     next_invoice_date: date | None
     end_date: date | None
@@ -121,6 +146,7 @@ class InvoiceOut(Schema):
     balance: Decimal
     period_start: date | None
     period_end: date | None
+    paid_until: date | None  # the last day of the period its payments cover, in proportion
     subscription_id: int | None
     client: ClientOut
     updated_at: datetime
@@ -131,10 +157,21 @@ class InvoiceOut(Schema):
         return reverse("api-v1:invoice_pdf", args=[obj.pk])
 
 
+class InstallmentOut(Schema):
+    due_date: date
+    amount: Decimal
+    paid: Decimal
+
+
 class InvoiceDetailOut(InvoiceOut):
     notes: str
     lines: list[LineOut]
+    installments: list[InstallmentOut]  # empty when it is paid in one go
     receipts: list[ReceiptOut]
+
+    @staticmethod
+    def resolve_installments(obj):
+        return obj.installment_rows()
 
     @staticmethod
     def resolve_lines(obj):
