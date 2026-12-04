@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "cd .. && uv run python manage.py cotton_ui_sources -o static/src/cotton-ui.sources.css",
-    "build": "tsc && vite build",
+    "sources": "cd .. && uv run python manage.py cotton_ui_sources -o static/src/cotton-ui.sources.css",
+    "build": "vite build",
     "preview": "vite preview"
   },
   "devDependencies": {

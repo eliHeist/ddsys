@@ -22,8 +22,9 @@ uv run uvicorn dakdot.asgi:application --reload --port 8000
 uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests apps.inbox.tests
 ```
 
-Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build`. `prebuild` regenerates `src/cotton-ui.sources.css`
-(never edit it); the build goes to `static/dist`, which Django serves and which is committed.
+Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build` (just `vite build`). The build goes to `static/dist`,
+which Django serves and which is committed. `src/cotton-ui.sources.css` (committed, never edit it) lists the
+django-cotton-ui sources for Tailwind: after upgrading django-cotton-ui, regenerate it with `pnpm sources` (runs Django).
 
 New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL in `dakdot/appsConfig.py`.
 
