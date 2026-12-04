@@ -42,7 +42,7 @@ async def meta(request):
 
 async def follow_up(result):
     """After answering Meta: fetch media, wait for the client to finish typing, then draft (and maybe send).
-    `manage.py process_inbox` does the same every minute for anything this misses."""
+    `manage.py process_inbox` does the same every few minutes for anything this misses."""
     for pk in result["media"]:
         try:
             await services.download_media(pk)

@@ -413,3 +413,12 @@ class IntegrationPageTests(InboxTestCase):
         call_command("process_inbox", stdout=StringIO())
         from apps.core.integrations import jobs_status
         self.assertTrue(next(j for j in jobs_status() if j["name"] == "process_inbox")["ok"])
+
+
+class JobsPageTests(InboxTestCase):
+    def test_railway_steps(self):
+        self.client.force_login(make_user(StaffProfile.Role.ADMIN, "admin@dakdot.com"))
+        page = self.client.get(reverse("core:jobs"))
+        self.assertContains(page, "*/5 * * * *")
+        self.assertContains(page, "0 3 * * *")
+        self.assertContains(page, "${{web.DATABASE_URL}}")

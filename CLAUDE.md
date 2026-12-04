@@ -117,7 +117,7 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `p
   the context, attachments only the client's own issued documents. Otherwise it waits with the reason shown.
 - Outside the 24-hour window only approved templates (`whatsapp.templates()`, made in Meta's WhatsApp Manager).
 - The webhook follows up in an asyncio task (`INBOX_BACKGROUND_TASKS`, off in tests); the AI call runs off the
-  shared DB thread (`adraft_reply`). **`manage.py process_inbox` must run every minute** for what that misses.
+  shared DB thread (`adraft_reply`). **`manage.py process_inbox` must run every 1–5 minutes** (Railway cron: every 5) for what that misses.
 - Tests: `apps/inbox/tests.py` (Meta = `httpx2.MockTransport` via `whatsapp.transport`, Claude = a fake replier).
 
 ### Integrations (Admin › Integrations, `apps/core/integrations.py`)

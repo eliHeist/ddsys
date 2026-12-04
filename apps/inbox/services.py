@@ -413,7 +413,7 @@ def set_closed(conversation, by, closed):
     return conversation
 
 
-# --- The every-minute job ---
+# --- The catch-up job (every few minutes) ---
 
 def process_pending(*, replier=None, now=None):
     """What the webhook's own follow-up may have missed (a restart, an error): download media, mark sends that
