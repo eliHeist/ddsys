@@ -3,6 +3,7 @@ sending. Services are sync (call `.sync()` from tests and commands, `await` from
 calls run outside database transactions so a slow answer never holds a lock."""
 import logging
 import mimetypes
+import time
 from datetime import UTC, datetime, timedelta
 
 from asgiref.sync import sync_to_async
@@ -30,6 +31,7 @@ DEBOUNCE = timedelta(seconds=20)  # wait for the client to finish typing: three 
 TAKEOVER = timedelta(hours=4)  # after a person replies, no automatic replies in that chat for this long
 PAUSED_FOR = timedelta(days=30)  # "Pause AI" in a chat
 STUCK = timedelta(minutes=5)
+BUDGET = timedelta(minutes=3)  # process_pending stops starting new work after this (runs are 5 minutes apart)
 # What Claude may answer on its own (and only when it is not sensitive and sure); the rest waits for a person.
 AUTO_INTENTS = {"greeting", "hours_location", "thanks", "balance", "document_request", "order_status"}
 UNKNOWN_CONTACT_INTENTS = {"greeting", "hours_location", "thanks"}  # numbers that are not a client's
@@ -415,13 +417,29 @@ def set_closed(conversation, by, closed):
 
 # --- The catch-up job (every few minutes) ---
 
-def process_pending(*, replier=None, now=None):
+def shared_media_storage():
+    """Uploads go to Azure, which every service sees. Without it they land on this machine's own disk: fine for the
+    web service, useless from a separate job service (e.g. a Railway cron service has its own disk)."""
+    return bool(settings.AZURE_MEDIA_CONTAINER)
+
+
+def process_pending(*, replier=None, now=None, budget=BUDGET, media=None):
     """What the webhook's own follow-up may have missed (a restart, an error): download media, mark sends that
-    never finished, draft replies that are due. Safe to run while another copy runs. Returns counts."""
+    never finished, draft replies that are due. Safe to run while another copy runs. Returns counts.
+
+    Stops starting new work after `budget`, so a run ends before the next one is due (Railway skips a run while
+    the previous one is still going); what is left waits for the next run. `media`: download files here; by
+    default only when uploads go to shared storage (see shared_media_storage)."""
     now = now or timezone.now()
-    done = {"media": 0, "drafts": 0, "stuck": 0, "errors": 0}
-    for pk in Message.objects.filter(direction=Message.Direction.IN, media="").exclude(media_id="") \
-            .values_list("pk", flat=True)[:20]:
+    deadline = time.monotonic() + budget.total_seconds()
+    done = {"media": 0, "drafts": 0, "stuck": 0, "errors": 0, "left": 0}
+    media = shared_media_storage() if media is None else media
+    pending_media = Message.objects.filter(direction=Message.Direction.IN, media="").exclude(media_id="") \
+        .values_list("pk", flat=True)[:20] if media else []
+    for pk in pending_media:
+        if time.monotonic() > deadline:
+            done["left"] += 1
+            continue
         try:
             download_media.sync(pk)
             done["media"] += 1
@@ -433,6 +451,9 @@ def process_pending(*, replier=None, now=None):
     replier = replier or get_replier()
     if replier is not None:
         for pk in Conversation.objects.filter(status=Conversation.Status.NEEDS_REPLY).values_list("pk", flat=True)[:20]:
+            if time.monotonic() > deadline:
+                done["left"] += 1
+                continue
             try:
                 if draft_reply(pk, replier=replier, now=now):
                     done["drafts"] += 1

@@ -12,4 +12,4 @@ class Command(BaseCommand):
         done = process_pending()
         job_ran("process_inbox")
         self.stdout.write(f"{done['drafts']} draft(s), {done['media']} file(s), {done['stuck']} unconfirmed send(s), "
-                          f"{done['errors']} error(s).")
+                          f"{done['errors']} error(s), {done['left']} left for the next run.")

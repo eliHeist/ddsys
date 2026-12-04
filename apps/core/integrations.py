@@ -105,14 +105,14 @@ def test_whatsapp():
 
 # --- Scheduled jobs: each command records when it last ran ---
 
-# (command, how often, crontab on our own server (local time), Railway crontab (UTC, at least 5 minutes apart), about)
+# (command, how often, crontab on our own server (local time), Railway crontab (UTC, at least 5 minutes apart),
+#  late after (the page warns when it has not run for this long), about)
 JOBS = [
-    ("process_inbox", "Every 1 to 5 minutes", "* * * * *", "*/5 * * * *",
+    ("process_inbox", "Every 1 to 5 minutes", "* * * * *", "*/5 * * * *", timedelta(minutes=15),
      "Inbox catch-up: drafts and media the webhook missed."),
-    ("bill_subscriptions", "Once a day, 06:00 Kampala", "0 6 * * *", "0 3 * * *",
+    ("bill_subscriptions", "Once a day, 06:00 Kampala", "0 6 * * *", "0 3 * * *", timedelta(days=2),
      "Makes the invoices for subscriptions that fell due."),
 ]
-LATE = {"process_inbox": timedelta(minutes=15), "bill_subscriptions": timedelta(days=2)}
 
 
 def job_ran(name):
@@ -121,10 +121,10 @@ def job_ran(name):
 
 def jobs_status():
     rows = []
-    for name, when, cron, railway_cron, about in JOBS:
+    for name, when, cron, railway_cron, late, about in JOBS:
         last = cache.get(f"job-last-run:{name}")
         rows.append({"name": name, "when": when, "cron": cron, "railway_cron": railway_cron, "about": about,
-                     "last": last, "ok": bool(last) and timezone.now() - last < LATE[name]})
+                     "last": last, "ok": bool(last) and timezone.now() - last < late})
     return rows
 
 

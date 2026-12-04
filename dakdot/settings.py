@@ -147,7 +147,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # Azure Blob Storage (production). Give either AZURE_CONNECTION_STRING, or AZURE_ACCOUNT_NAME with AZURE_ACCOUNT_KEY.
-# - Uploads (expense receipts, the company logo), with AZURE_CONTAINER set: a private container, every link a
+# - Uploads (expense receipts, the company logo, WhatsApp media), with AZURE_MEDIA_CONTAINER set: a private container, every link a
 #   signed URL that expires after AZURE_URL_EXPIRATION_SECS. Unset: on disk in MEDIA_ROOT, served to signed-in
 #   staff by apps.core.views.media_file.
 # - Static files (CSS, JS, fonts), with AZURE_STATIC_CONTAINER set: a public container, filled by `collectstatic`
@@ -157,7 +157,8 @@ AZURE = {
     "account_name": env("AZURE_ACCOUNT_NAME", default="") or None,
     "account_key": env("AZURE_ACCOUNT_KEY", default="") or None,
 }
-AZURE_MEDIA_CONTAINER = env("AZURE_MEDIA_CONTAINER", default="")
+# AZURE_CONTAINER is the older name .envtemp used; still read so a server set up with it keeps working
+AZURE_MEDIA_CONTAINER = env("AZURE_MEDIA_CONTAINER", default="") or env("AZURE_CONTAINER", default="")
 AZURE_STATIC_CONTAINER = env("AZURE_STATIC_CONTAINER", default="")
 
 if AZURE_MEDIA_CONTAINER:

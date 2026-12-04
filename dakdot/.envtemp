@@ -35,8 +35,9 @@ NINJA_NUM_PROXIES=0
 AZURE_CONNECTION_STRING=
 AZURE_ACCOUNT_NAME=
 AZURE_ACCOUNT_KEY=
-# Uploads (receipts, logo): a PRIVATE container. Empty: kept on disk in media/
-AZURE_CONTAINER=
+# Uploads (receipts, logo, WhatsApp media): a PRIVATE container. Empty: kept on disk in media/ (on Railway that
+# disk is wiped on every deploy and not shared with job services, so set this there)
+AZURE_MEDIA_CONTAINER=
 # How long a link to a receipt works, in seconds
 AZURE_URL_EXPIRATION_SECS=300
 # Static files (CSS, JS, fonts): a PUBLIC (blob) container, uploaded by collectstatic on every deploy.
