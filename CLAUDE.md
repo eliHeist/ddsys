@@ -19,7 +19,7 @@ uv run python manage.py createsuperuser
 uv run uvicorn dakdot.asgi:application --reload --port 8000
 
 # Tests: name the modules (apps/ has no __init__.py, so bare discovery misses them)
-uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests
+uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests apps.inbox.tests
 ```
 
 Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build`. `prebuild` regenerates `src/cotton-ui.sources.css`
@@ -33,7 +33,7 @@ New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL
 Apps are listed **only** in `dakdot/appsConfig.py`; that list feeds `INSTALLED_APPS` and mounts each app's URLs
 (`app/<x>/`, namespaced). `accounts/` (custom email-login `User`, allauth + MFA) sits at the root; the rest are in `apps/`:
 `core` (company settings, staff roles, shared helpers and components), `clients`, `projects`, `billing` (quotations,
-invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `documents` (PDFs), `reports` (dashboard, search).
+invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `inbox` (WhatsApp chats), `documents` (PDFs), `reports` (dashboard, search).
 
 ### Async views + sync services (the key pattern)
 - Views are `async def`. Reads are in each app's `selectors.py` (async ORM). Writes go through `services`
@@ -102,6 +102,28 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `p
   other lines are marked AI suggestions. The AI never sets prices or approves. Tests use a fake drafter.
 - Project page: "Estimated vs actual" from quoted estimates vs expenses (`ExpenseCategory.cost_category` maps
   expenses to cost types).
+
+### Inbox (apps/inbox): WhatsApp through Meta's Cloud API
+- Meta posts to `inbox:webhook-meta` (`/app/inbox/webhook/meta/`, public, CSRF-exempt, trusted only via
+  `X-Hub-Signature-256` with `META_APP_SECRET`). `services.receive` stores messages once (unique wamid), matches
+  the number to a client (`phones.find_client`: one client's phone field holds it, else unlinked), and status updates.
+- Claude drafts (`ai/replier.py`, structured `ReplyDraft`) from `context.build`: Dakdot's details, the price
+  list's selling prices, the chat, and only for a linked client their documents/balances. Never phone numbers,
+  emails, TIN, notes, secrets. Drafting waits `DEBOUNCE` (20 s) after the last message.
+- A draft goes out on its own only if `services.auto_send_check` passes (code, not the AI): `MESSAGING_AUTO_REPLY`,
+  chat not paused (a person sending pauses it 4 h), 24-hour window open, no media to look at, not sensitive, high
+  confidence, intent in `AUTO_INTENTS`, unknown numbers only greetings/hours, every amount in the reply found in
+  the context, attachments only the client's own issued documents. Otherwise it waits with the reason shown.
+- Outside the 24-hour window only approved templates (`whatsapp.templates()`, made in Meta's WhatsApp Manager).
+- The webhook follows up in an asyncio task (`INBOX_BACKGROUND_TASKS`, off in tests); the AI call runs off the
+  shared DB thread (`adraft_reply`). **`manage.py process_inbox` must run every minute** for what that misses.
+- Tests: `apps/inbox/tests.py` (Meta = `httpx2.MockTransport` via `whatsapp.transport`, Claude = a fake replier).
+
+### Integrations (Admin › Integrations, `apps/core/integrations.py`)
+- In-app setup guides for outside services (Claude, WhatsApp; Instagram and X marked "coming later"): steps, every
+  setting with where to find it (secrets shown only as set / missing), the webhook URL, and a free "Test connection".
+  **A new outside service or setting gets its guide entry here** (and in `.envtemp`).
+- Scheduled jobs page: commands call `integrations.job_ran(name)` so the page shows when each last ran.
 
 ### API (apps/api, django-ninja)
 - Read-only JSON at `/api/v1/` (mounted in `dakdot/urls.py`, outside the appsConfig namespaces so ninja's

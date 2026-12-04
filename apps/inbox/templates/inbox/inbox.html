@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{% if conv %}{{ conv.name }} · {% endif %}Inbox{% endblock %}
+{% block content %}
+<c-page-header title="Inbox" subtitle="WhatsApp messages. Claude drafts each reply; routine ones go out on their own when automatic replies are on, the rest wait for you." />
+{% if not configured %}
+  <div class="mb-4 rounded-box border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+    WhatsApp is not connected yet. {% if can.admin %}<a class="link font-medium" href="{% url 'core:integration' 'whatsapp' %}">Set it up step by step</a>.{% else %}Ask an admin to set it up (Admin › Integrations).{% endif %}
+  </div>
+{% endif %}
+<div class="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+  <div class="min-w-0">
+    <c-list-toolbar target="conversation-list" q="{{ q }}" status="{{ status }}" :tabs="tabs" placeholder="Search name or number" />
+    {% include "inbox/partials/_conversation_list.html" %}
+  </div>
+  <div class="min-w-0">
+    {% if conv %}{% include "inbox/partials/_thread.html" %}
+    {% else %}<c-section :padded="True"><p class="py-10 text-center text-sm text-muted">Choose a chat.</p></c-section>{% endif %}
+  </div>
+</div>
+{% endblock %}

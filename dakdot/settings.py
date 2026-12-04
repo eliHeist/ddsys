@@ -208,6 +208,18 @@ AI_PROVIDER = env("AI_PROVIDER", default="anthropic")
 AI_MODEL = env("AI_MODEL", default="")  # empty: claude-opus-5-5 for anthropic
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+
+# The inbox (apps/inbox): WhatsApp through Meta's Cloud API. Empty: the inbox explains what to set up.
+MESSAGING_AUTO_REPLY = env.bool("MESSAGING_AUTO_REPLY", default=False)  # routine replies may go out on their own
+META_APP_ID = env("META_APP_ID", default="")
+META_APP_SECRET = env("META_APP_SECRET", default="")  # checks the webhook's X-Hub-Signature-256
+META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v23.0")
+META_WEBHOOK_VERIFY_TOKEN = env("META_WEBHOOK_VERIFY_TOKEN", default="")
+WHATSAPP_PHONE_NUMBER_ID = env("WHATSAPP_PHONE_NUMBER_ID", default="")
+WHATSAPP_BUSINESS_ACCOUNT_ID = env("WHATSAPP_BUSINESS_ACCOUNT_ID", default="")
+WHATSAPP_ACCESS_TOKEN = env("WHATSAPP_ACCESS_TOKEN", default="")
+# The webhook drafts replies itself right after answering Meta; tests switch it off (process_inbox covers it).
+INBOX_BACKGROUND_TASKS = not TESTING
 DEFAULT_CURRENCY = "UGX"
 
 if not DEBUG and not TESTING:

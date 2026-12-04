@@ -1,0 +1,40 @@
+{% load ui %}
+<aside class="grid content-start gap-3">
+  {% if panel %}
+    <c-section title="Client" :padded="True">
+      <p class="text-sm font-medium"><a class="link" href="{% url 'clients:detail' conv.client_id %}">{{ conv.client.name }}</a></p>
+      <p class="mt-1 text-sm">Owes <span class="font-semibold tabular-nums">{{ panel.balance|money }}</span></p>
+      {% for i in panel.invoices %}
+        {% if i.is_open %}<p class="text-xs text-muted"><a class="link" href="{% url 'billing:invoice' i.pk %}">{{ i.number }}</a>: {{ i.balance|number }} of {{ i.total|number }}{% if i.due_date %}, due {{ i.due_date|date:"d/m" }}{% endif %}</p>{% endif %}
+      {% endfor %}
+    </c-section>
+    {% if panel.estimates %}
+      <c-section title="Price room" :padded="True">
+        <p class="mb-2 text-xs text-muted">For a negotiation: the lowest you may go without an admin.</p>
+        {% for e in panel.estimates %}
+          <div class="mb-2 text-xs last:mb-0">
+            <a class="link font-medium" href="{% url 'pricing:estimate' e.pk %}">{{ e.title }}</a>
+            <p>Quoted {{ e.approved_price|default:e.numbers.price|number }} · lowest {{ e.numbers.floor|number }} · cost {{ e.numbers.cost|number }}</p>
+          </div>
+        {% endfor %}
+      </c-section>
+    {% endif %}
+  {% else %}
+    <c-section title="Unknown number" :padded="True">
+      <p class="mb-3 text-xs text-muted">Not on any client. Link it so Claude can answer about their invoices.</p>
+      {% if clients %}
+        <form hx-post="{% url 'inbox:link' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" class="mb-3 grid gap-2">{% csrf_token %}
+          <select name="client" aria-label="Client" class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-sm focus-ring dark:border-ink-700">
+            <option value="">Choose a client…</option>
+            {% for pk, name in clients %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}
+          </select>
+          <c-ui.button type="submit" size="sm">Link</c-ui.button>
+        </form>
+      {% endif %}
+      <form hx-post="{% url 'inbox:new-client' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" class="grid gap-2">{% csrf_token %}
+        <c-ui.input name="name" value="{{ conv.profile_name }}" placeholder="New client's name" />
+        <c-ui.button type="submit" size="sm">Create client</c-ui.button>
+      </form>
+    </c-section>
+  {% endif %}
+</aside>

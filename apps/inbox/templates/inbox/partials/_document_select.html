@@ -1,0 +1,7 @@
+{% if panel.documents %}
+  <select name="document" aria-label="Send a PDF with it"
+    class="block h-8 max-w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-sm focus-ring dark:border-ink-700">
+    <option value="">No PDF</option>
+    {% for value, label in panel.documents %}<option value="{{ value }}" {% if value == selected %}selected{% endif %}>Attach {{ label }}</option>{% endfor %}
+  </select>
+{% else %}<span></span>{% endif %}

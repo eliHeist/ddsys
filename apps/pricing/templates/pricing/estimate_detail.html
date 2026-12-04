@@ -46,6 +46,9 @@
     {% elif est.brief %}
       <c-section title="The job" :padded="True"><p class="whitespace-pre-line text-sm">{{ est.brief }}</p></c-section>
     {% endif %}
+    {% if est.is_draft and not ai and can.admin %}
+      <p class="text-xs text-muted">Want Claude to suggest the costs from a description? <a class="link" href="{% url 'core:integration' 'claude' %}">Set up Claude</a>.</p>
+    {% endif %}
     {% if est.ai_assumptions %}
       <c-section title="AI assumptions and questions" :padded="True">
         <ul class="grid list-disc gap-1 pl-5 text-sm">{% for line in est.ai_assumptions.splitlines %}<li>{{ line }}</li>{% endfor %}</ul>

@@ -56,7 +56,7 @@ AI_MODEL=
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=
 
-# --- Messaging and social media (WhatsApp, Instagram, X). Not used yet: for the inbox / social planner. ---
+# --- Messaging and social media. WhatsApp: the inbox (apps/inbox). Instagram and X: not used yet. ---
 # Replies Claude may send on its own. False = every reply waits for a person. Sensitive ones (prices, discounts,
 # payments, complaints, deadlines) always wait, whatever this says.
 MESSAGING_AUTO_REPLY=False

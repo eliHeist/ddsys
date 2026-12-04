@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Integrations{% endblock %}
+{% block content %}
+<c-page-header title="Integrations" subtitle="Outside services Dakdot connects to. Open one for step-by-step setup: what to create, where to find each setting, and a test." />
+<div class="grid gap-3 md:grid-cols-2">
+  {% for i in items %}
+    <a href="{% url 'core:integration' i.slug %}" class="block rounded-box border border-box-border bg-box p-5 hover:border-accent">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="flex items-center gap-2 font-semibold">{% icon i.icon %} {{ i.name }}</h2>
+        {% with s=i.status %}
+          <c-ui.badge size="sm" color="{% if s == 'ready' %}green{% elif s == 'partial' %}amber{% elif s == 'planned' %}blue{% else %}ink{% endif %}">{% for k, v in labels.items %}{% if k == s %}{{ v }}{% endif %}{% endfor %}</c-ui.badge>
+        {% endwith %}
+      </div>
+      <p class="mt-2 text-sm text-muted">{{ i.summary }}</p>
+      {% if i.missing and not i.planned %}<p class="mt-2 text-xs text-amber-700 dark:text-amber-300">Missing: {% for s in i.missing %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    </a>
+  {% endfor %}
+  <a href="{% url 'core:jobs' %}" class="block rounded-box border border-box-border bg-box p-5 hover:border-accent">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="flex items-center gap-2 font-semibold">{% icon "clock" %} Scheduled jobs</h2>
+      {% for j in jobs %}{% if not j.ok %}<c-ui.badge size="sm" color="amber">Check</c-ui.badge>{% endif %}{% endfor %}
+    </div>
+    <p class="mt-2 text-sm text-muted">Commands the server must run on a timer: subscription billing and the inbox catch-up.</p>
+  </a>
+</div>
+{% endblock %}

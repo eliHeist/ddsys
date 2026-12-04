@@ -11,7 +11,7 @@
     {% for group in nav %}
       <c-ui.navlist.group heading="{{ group.title }}" :expandable="True">
         {% for item in group.items %}
-          <c-ui.navlist.item href="{{ item.url }}" :current="item.active">{% icon item.icon %}{{ item.label }}</c-ui.navlist.item>
+          <c-ui.navlist.item href="{{ item.url }}" :current="item.active">{% icon item.icon %}{{ item.label }}{% if item.badge %}<span class="ml-auto rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums" aria-label="{{ item.badge }} waiting">{{ item.badge }}</span>{% endif %}</c-ui.navlist.item>
         {% endfor %}
       </c-ui.navlist.group>
     {% endfor %}
