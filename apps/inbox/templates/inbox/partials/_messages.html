@@ -1,0 +1,33 @@
+{% load ui %}
+<div id="messages"{% if oob %} hx-swap-oob="true"{% endif %} class="grid max-h-[60vh] content-start gap-2 overflow-y-auto rounded-box border border-box-border bg-ink-50 p-3 dark:bg-ink-900/40"
+     x-data x-init="$el.scrollTop = $el.scrollHeight">
+  {% for m in chat %}
+    <div class="flex {% if m.direction == 'out' %}justify-end{% endif %}">
+      <div class="max-w-[85%] rounded-box px-3 py-2 text-sm shadow-sm {% if m.direction == 'out' %}bg-green-50 dark:bg-green-950/40{% else %}bg-white dark:bg-ink-800{% endif %}">
+        {% if m.media %}
+          {% if m.kind == "image" %}<a href="{{ m.media.url }}" target="_blank"><img src="{{ m.media.url }}" alt="Picture from the client" class="mb-1 max-h-56 rounded-control"></a>
+          {% elif m.kind == "audio" %}<audio controls src="{{ m.media.url }}" class="mb-1 max-w-full"></audio>
+          {% else %}<a class="link mb-1 block" href="{{ m.media.url }}" target="_blank">{% icon "file" %} {{ m.media_name|default:"File" }}</a>{% endif %}
+        {% elif m.media_id %}<p class="mb-1 text-xs text-muted">[{{ m.get_kind_display }} still downloading]</p>{% endif %}
+        {% if m.document %}<p class="mb-1 text-xs font-medium">{% icon "file" %} {{ m.document.number }}.pdf</p>{% endif %}
+        {% if m.kind == "template" %}<p class="mb-1 text-xs text-muted">Template: {{ m.template_name }}</p>{% endif %}
+        {% if m.body %}<p class="whitespace-pre-line break-words">{{ m.body }}</p>{% endif %}
+        <p class="mt-1 text-right text-[11px] text-muted">
+          {{ m.sent_at|default:m.created_at|date:"d/m H:i" }}
+          {% if m.direction == "out" %}· {% if m.sent_by %}{% firstof m.sent_by.get_full_name m.sent_by.email %}{% else %}Claude (automatic){% endif %}
+            · {% if m.status == "failed" %}<span class="text-red-600">failed</span>{% else %}{{ m.get_status_display|lower }}{% endif %}{% endif %}
+        </p>
+        {% if m.status == "failed" %}
+          <p class="mt-1 text-xs text-red-600">{{ m.error }}</p>
+          <form hx-post="{% url 'inbox:reply' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" class="mt-1 text-right">{% csrf_token %}
+            <input type="hidden" name="draft" value="{{ m.pk }}"><input type="hidden" name="body" value="{{ m.body }}">
+            <input type="hidden" name="document" value="{{ m.document_ref }}">
+            <button type="submit" class="link text-xs">Send again</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <p class="py-6 text-center text-sm text-muted">No messages yet.</p>
+  {% endfor %}
+</div>

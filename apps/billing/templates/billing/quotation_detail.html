@@ -7,6 +7,8 @@
     <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
       <c-status status="{{ doc.status }}" domain="quote" label="{{ doc.get_status_display }}" />
       <span>{{ doc.client }}</span>
+      {% if costing %}<c-status status="{{ costing.state }}" label="Costed · {{ costing.margin }}% margin" size="sm" />
+      {% else %}<c-ui.badge color="ink" size="sm">Not costed</c-ui.badge>{% endif %}
     </div>
   </c-slot>
   {% if doc.is_draft %}

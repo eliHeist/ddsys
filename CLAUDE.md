@@ -19,11 +19,12 @@ uv run python manage.py createsuperuser
 uv run uvicorn dakdot.asgi:application --reload --port 8000
 
 # Tests: name the modules (apps/ has no __init__.py, so bare discovery misses them)
-uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests
+uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests apps.inbox.tests
 ```
 
-Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build`. `prebuild` regenerates `src/cotton-ui.sources.css`
-(never edit it); the build goes to `static/dist`, which Django serves and which is committed.
+Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build` (just `vite build`). The build goes to `static/dist`,
+which Django serves and which is committed. `src/cotton-ui.sources.css` (committed, never edit it) lists the
+django-cotton-ui sources for Tailwind: after upgrading django-cotton-ui, regenerate it with `pnpm sources` (runs Django).
 
 New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL in `dakdot/appsConfig.py`.
 
@@ -33,7 +34,7 @@ New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL
 Apps are listed **only** in `dakdot/appsConfig.py`; that list feeds `INSTALLED_APPS` and mounts each app's URLs
 (`app/<x>/`, namespaced). `accounts/` (custom email-login `User`, allauth + MFA) sits at the root; the rest are in `apps/`:
 `core` (company settings, staff roles, shared helpers and components), `clients`, `projects`, `billing` (quotations,
-invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `documents` (PDFs), `reports` (dashboard, search).
+invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `inbox` (WhatsApp chats), `documents` (PDFs), `reports` (dashboard, search).
 
 ### Async views + sync services (the key pattern)
 - Views are `async def`. Reads are in each app's `selectors.py` (async ORM). Writes go through `services`
@@ -72,8 +73,58 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `d
   `services/subscriptions.make_invoice` creates the invoice for `next_invoice_date`..period end (sets
   `Invoice.subscription/period_start/period_end`), issues it if `auto_issue`, and moves the date on.
   **`manage.py bill_subscriptions` must run daily** (cron / Task Scheduler) to bill what has fallen due.
-  "Paid through" = latest `period_end` of a paid invoice.
+  "Paid through" = latest `paid_until` of its invoices (see installments below).
 - `Subscription.external_ref` is the customer's ID inside the product, so the product's app can match its users.
+- Products are made with `ProductForm` (name, code, status), client/internal work with `ProjectForm`; the kind is
+  fixed at creation (`projects.forms.form_for`).
+- `billing.ProductPlan` (+ `PlanLine`): a product's priced plans (`services/plans.py`). A subscription on a plan copies
+  its lines and interval when it starts; with no plan it is **custom** (own lines). A plan's new price reaches
+  existing subscribers only with `update_subscribers=True`, from their next invoice.
+- Paying ahead: `subscriptions.invoice_ahead` makes one invoice for N periods and moves `next_invoice_date` past them.
+- Installments (`InvoiceInstallment`: label, due date, amount, optional percent). Any invoice can have a payment
+  schedule from the editor ("Pay in installments": e.g. 50% deposit now, balance on delivery;
+  `invoices.set_installments`, parts must come to the total). `Subscription.installments` (must divide the
+  period's months) makes equal parts on each of its invoices. At issue, parts are re-fitted to the final total. `Invoice.refresh_payments` keeps `due_date` = the first unpaid
+  installment (so "overdue" means behind schedule) and `paid_until` = the part of the period paid for, in proportion.
+  "Paid through" = max `paid_until`.
+
+### Pricing (apps/pricing)
+- `CostItem` = the price list: what we pay per unit and (optional) what we sell at; a selling price must be above
+  the cost. `Estimate` = a job's costs (`EstimateCost`: qty × unit cost × months for recurring fees) + overhead % +
+  contingency %, and its selling lines (`EstimateLine`, what the client sees).
+- Rules in `pricing/calc.py` (margin = profit / price): floor = cost / (1 − `CompanySettings.min_margin_pct`).
+  `services.approve_estimate`: at or below cost is refused for everyone; below the floor needs an ADMIN and a
+  written reason. Approval freezes `approved_cost` / `approved_price`.
+- `make_quotation` creates a draft `Quotation` with `estimate` set; `billing.services.quotations` calls
+  `pricing.services.check_quotation_price` on save and issue, so a costed quote never goes below cost, nor below
+  the floor unless an admin approved that price. Quotations without an estimate are "Not costed".
+- AI draft (`pricing/ai/`): `AI_PROVIDER` anthropic (default, `claude-opus-5-5`) or openai, keys in `.env`. Only the
+  brief, the price list and past costed jobs are sent (no client details). Price-list costs override the AI's;
+  other lines are marked AI suggestions. The AI never sets prices or approves. Tests use a fake drafter.
+- Project page: "Estimated vs actual" from quoted estimates vs expenses (`ExpenseCategory.cost_category` maps
+  expenses to cost types).
+
+### Inbox (apps/inbox): WhatsApp through Meta's Cloud API
+- Meta posts to `inbox:webhook-meta` (`/app/inbox/webhook/meta/`, public, CSRF-exempt, trusted only via
+  `X-Hub-Signature-256` with `META_APP_SECRET`). `services.receive` stores messages once (unique wamid), matches
+  the number to a client (`phones.find_client`: one client's phone field holds it, else unlinked), and status updates.
+- Claude drafts (`ai/replier.py`, structured `ReplyDraft`) from `context.build`: Dakdot's details, the price
+  list's selling prices, the chat, and only for a linked client their documents/balances. Never phone numbers,
+  emails, TIN, notes, secrets. Drafting waits `DEBOUNCE` (20 s) after the last message.
+- A draft goes out on its own only if `services.auto_send_check` passes (code, not the AI): `MESSAGING_AUTO_REPLY`,
+  chat not paused (a person sending pauses it 4 h), 24-hour window open, no media to look at, not sensitive, high
+  confidence, intent in `AUTO_INTENTS`, unknown numbers only greetings/hours, every amount in the reply found in
+  the context, attachments only the client's own issued documents. Otherwise it waits with the reason shown.
+- Outside the 24-hour window only approved templates (`whatsapp.templates()`, made in Meta's WhatsApp Manager).
+- The webhook follows up in an asyncio task (`INBOX_BACKGROUND_TASKS`, off in tests); the AI call runs off the
+  shared DB thread (`adraft_reply`). **`manage.py process_inbox` must run every minute** for what that misses.
+- Tests: `apps/inbox/tests.py` (Meta = `httpx2.MockTransport` via `whatsapp.transport`, Claude = a fake replier).
+
+### Integrations (Admin › Integrations, `apps/core/integrations.py`)
+- In-app setup guides for outside services (Claude, WhatsApp; Instagram and X marked "coming later"): steps, every
+  setting with where to find it (secrets shown only as set / missing), the webhook URL, and a free "Test connection".
+  **A new outside service or setting gets its guide entry here** (and in `.envtemp`).
+- Scheduled jobs page: commands call `integrations.job_ran(name)` so the page shows when each last ran.
 
 ### API (apps/api, django-ninja)
 - Read-only JSON at `/api/v1/` (mounted in `dakdot/urls.py`, outside the appsConfig namespaces so ninja's

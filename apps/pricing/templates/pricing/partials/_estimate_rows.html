@@ -1,0 +1,25 @@
+{% load ui %}
+<div id="estimate-rows">
+  {% if page_obj.object_list %}
+    <c-ui.table>
+      <thead><tr><th>Estimate</th><th>Client</th><th>Status</th><th class="text-right">Cost</th><th class="text-right">Price</th><th class="text-right">Margin</th></tr></thead>
+      <tbody>
+        {% for e in page_obj %}
+          <tr>
+            <td><a class="link" href="{% url 'pricing:estimate' e.pk %}">{{ e.title }}</a>
+              <span class="block text-xs text-muted">{{ e.number }} · {{ e.date|date:"d/m/Y" }}{% if e.source == "ai" %} · AI draft{% endif %}</span></td>
+            <td>{{ e.client }}</td>
+            <td><c-status status="{{ e.status }}" domain="estimate" label="{{ e.get_status_display }}" size="sm" /></td>
+            <td class="text-right tabular-nums">{{ e.numbers.cost|number }}</td>
+            <td class="text-right tabular-nums">{{ e.numbers.price|number }}</td>
+            <td class="text-right"><c-status status="{{ e.numbers.state }}" label="{{ e.numbers.margin }}%" size="sm" /></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </c-ui.table>
+    {% include "core/_ui.html#pager" %}
+  {% else %}
+    {% url 'pricing:estimate-new' as new_url %}
+    {% include "core/_ui.html#empty" with message="No estimates here." url=new_url action="New estimate" %}
+  {% endif %}
+</div>

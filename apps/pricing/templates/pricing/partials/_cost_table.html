@@ -1,0 +1,22 @@
+{% load ui %}
+{% if est.costs.all %}
+  <c-ui.table>
+    <thead><tr><th>Cost</th><th>Type</th><th class="text-right">Qty</th><th class="text-right">Unit cost</th><th class="text-right">Amount</th></tr></thead>
+    <tbody>
+      {% for c in est.costs.all %}
+        <tr>
+          <td>{{ c.description }}
+            {% if c.source == "ai" %}<span class="block text-xs text-amber-700 dark:text-amber-300">AI suggestion ({{ c.ai_confidence|default:"?" }} confidence) — check: {{ c.ai_note }}</span>
+            {% elif c.source == "price_list" %}<span class="block text-xs text-muted">From the price list{% if c.ai_note %} · {{ c.ai_note }}{% endif %}</span>{% endif %}</td>
+          <td class="text-sm text-muted">{{ c.get_category_display }}</td>
+          <td class="text-right tabular-nums">{{ c.quantity|floatformat:"-2" }} {{ c.unit }}{% if c.months > 1 %} × {{ c.months }} mo{% endif %}</td>
+          <td class="text-right tabular-nums">{{ c.unit_cost|number }}</td>
+          <td class="text-right tabular-nums">{{ c.amount|number }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr class="font-semibold"><td colspan="4" class="text-right">Direct costs</td><td class="text-right tabular-nums">{{ n.direct|number }}</td></tr></tfoot>
+  </c-ui.table>
+{% else %}
+  {% include "core/_ui.html#empty" with message="No costs yet. Add them in Edit, or let the AI suggest them from the job description." %}
+{% endif %}

@@ -5,6 +5,7 @@ from ninja import Router
 
 from apps.billing.models import Subscription
 
+from .. import selectors
 from ..schemas import HealthOut, ProductOut
 
 router = Router(tags=["Product"])
@@ -21,4 +22,5 @@ async def product(request):
     active = [s async for s in Subscription.objects.filter(project=product, status=Subscription.Status.ACTIVE)
               .prefetch_related("lines")]
     return {"id": product.pk, "code": product.code, "title": product.title, "status": product.status,
-            "active_subscriptions": len(active), "monthly_value": sum((s.monthly_value for s in active), Decimal(0))}
+            "active_subscriptions": len(active), "monthly_value": sum((s.monthly_value for s in active), Decimal(0)),
+            "plans": [p async for p in selectors.plans(product)]}

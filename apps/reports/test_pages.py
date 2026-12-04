@@ -156,7 +156,62 @@ class PageTests(TestCase):
         self.assertEqual(self.client.get(reverse("billing:invoices")).status_code, 200)
 
 
+class InvoiceSchedulePageTests(PageTests):
+    def test_invoice_editor_with_schedule(self):
+        from apps.billing.models import Invoice
+        hx = {"HX-Request": "true"}
+        self.assertContains(self.client.get(reverse("billing:invoice-new")), "Pay in installments")
+        response = self.client.post(reverse("billing:invoice-new"), {
+            "client": self.client_.pk, "project": "", "date_limit": "", "notes": "", "terms": "",
+            "description": ["Banners"], "note": [""], "quantity": ["2"], "unit_price": ["250,000"], "lump_sum": ["0"],
+            "use_installments": "1", "inst_label": ["Deposit", "On delivery"],
+            "inst_due": [timezone.localdate().isoformat(), (timezone.localdate() + timedelta(days=14)).isoformat()],
+            "inst_share": ["60%", "200,000"]}, headers=hx)
+        self.assertEqual(response.status_code, 204, response.content)
+        invoice = Invoice.objects.latest("pk")
+        self.assertEqual([(p.label, p.amount) for p in invoice.installments.all()], [("Deposit", 300000), ("On delivery", 200000)])
+        edit = self.client.get(reverse("billing:invoice-edit", args=[invoice.pk]))
+        self.assertContains(edit, "60%")
+        self.client.post(reverse("billing:invoice-issue", args=[invoice.pk]), headers=hx)
+        page = self.client.get(reverse("billing:invoice", args=[invoice.pk]))
+        self.assertContains(page, "On delivery")
+        self.assertContains(page, "Deposit on invoice")  # the payment dialog suggests the deposit
+        self.assertEqual(self.client.get(reverse("documents:pdf", args=["invoice", invoice.pk])).status_code, 200)
+        bad = self.client.post(reverse("billing:invoice-edit", args=[invoice.pk]), {}, headers=hx)
+        self.assertNotEqual(bad.status_code, 204)
+
+
 class SubscriptionPageTests(PageTests):
+    def test_plans_pages_and_ahead(self):
+        from apps.billing.models import Invoice, ProductPlan, Subscription
+        hx = {"HX-Request": "true"}
+        response = self.client.post(reverse("billing:plan-new", args=[self.product.pk]), {
+            "name": "Termly", "code": "termly", "interval_months": "3", "about": "Billed each school term", "is_active": "on",
+            "description": ["Termly plan"], "note": [""], "quantity": ["1"], "unit_price": ["450,000"], "lump_sum": ["0"]},
+            headers=hx)
+        self.assertEqual(response.status_code, 204, response.content)
+        plan = ProductPlan.objects.get(code="termly")
+        self.assertEqual((plan.amount, plan.product), (450000, self.product))
+        for url in (reverse("projects:detail", args=[self.product.pk]), reverse("billing:plan-edit", args=[plan.pk]),
+                    reverse("billing:subscription-new") + f"?plan={plan.pk}"):
+            self.assertContains(self.client.get(url), "Termly", msg_prefix=url)
+        response = self.client.post(reverse("billing:subscription-new"), {
+            "client": self.client_.pk, "plan": plan.pk, "title": "", "interval_months": "1", "installments": "3",
+            "start_date": "2026-12-01", "end_date": "", "due_days": "7", "external_ref": "olympus", "notes": ""}, headers=hx)
+        self.assertEqual(response.status_code, 204, response.content)
+        sub = Subscription.objects.get(plan=plan)
+        self.assertEqual((sub.interval_months, sub.installments, sub.amount), (3, 3, 450000))
+        self.assertContains(self.client.get(reverse("billing:subscription", args=[sub.pk])), "Longer period")
+        response = self.client.post(reverse("billing:subscription-invoice-ahead", args=[sub.pk]),
+                                    {"periods": "2", "installments": "2"}, headers=hx)
+        self.assertEqual(response.status_code, 204, response.content)
+        invoice = Invoice.objects.get(subscription=sub)
+        self.assertEqual((invoice.total, invoice.installments.count()), (900000, 2))
+        self.assertContains(self.client.get(reverse("billing:invoice", args=[invoice.pk])), "Installments")
+        self.client.post(reverse("billing:invoice-issue", args=[invoice.pk]), headers=hx)
+        pdf = self.client.get(reverse("documents:pdf", args=["invoice", invoice.pk]))
+        self.assertEqual(pdf.status_code, 200)
+
     def test_subscription_form_and_actions(self):
         from apps.billing.models import Subscription
         response = self.client.post(reverse("billing:subscription-new"), {
@@ -172,9 +227,24 @@ class SubscriptionPageTests(PageTests):
             self.assertEqual(self.client.post(reverse(name, args=[sub.pk]), headers={"HX-Request": "true"}).status_code, 204, name)
 
     def test_project_form_kinds(self):
-        response = self.client.post(reverse("projects:new"), {"kind": "product", "title": "Gearhouse", "code": "gearhouse",
-                                                              "client": "", "status": "active"}, headers={"HX-Request": "true"})
+        new, hx = reverse("projects:new"), {"HX-Request": "true"}
+        response = self.client.post(new + "?kind=product", {"title": "Gearhouse", "code": "gearhouse", "status": "active",
+                                                            "client": self.project.client_id}, headers=hx)
         self.assertEqual(response.status_code, 204, response.content)
-        response = self.client.post(reverse("projects:new"), {"kind": "client", "title": "No client", "code": "",
-                                                              "client": "", "status": "active"}, headers={"HX-Request": "true"})
-        self.assertEqual(response.status_code, 422)
+        product = Project.objects.get(code="gearhouse")
+        self.assertEqual((product.kind, product.client_id), (Project.Kind.PRODUCT, None))  # client field ignored
+        self.assertEqual(self.client.post(new + "?kind=product", {"title": "No code", "code": "", "status": "active"},
+                                          headers=hx).status_code, 422)
+        self.assertEqual(self.client.post(new, {"title": "No client", "client": "", "status": "active"},
+                                          headers=hx).status_code, 422)
+        response = self.client.post(new + "?kind=internal", {"title": "Website", "code": "x", "client": self.project.client_id,
+                                                             "status": "active"}, headers=hx)
+        self.assertEqual(response.status_code, 204, response.content)
+        internal = Project.objects.get(title="Website")
+        self.assertEqual((internal.kind, internal.client_id, internal.code), (Project.Kind.INTERNAL, None, None))
+        # Editing keeps the kind: a product stays a product whatever is posted.
+        self.client.post(reverse("projects:edit", args=[product.pk]), {"kind": "client", "title": "Gearhouse 2",
+                         "code": "gearhouse", "status": "completed", "client": self.project.client_id}, headers=hx)
+        product.refresh_from_db()
+        self.assertEqual((product.kind, product.title, product.status, product.client_id),
+                         (Project.Kind.PRODUCT, "Gearhouse 2", Project.Status.COMPLETED, None))

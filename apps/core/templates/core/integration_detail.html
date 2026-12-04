@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ item.name }} setup{% endblock %}
+{% block content %}
+<c-page-header title="{{ item.name }}" subtitle="{{ item.used_for }}" back_url="{% url 'core:integrations' %}" back_label="Integrations">
+  {% if testable %}
+    <c-ui.button variant="primary" hx-post="{% url 'core:integration-test' item.slug %}" hx-target="#test-result" hx-disabled-elt="this">Test connection<span class="htmx-indicator ml-1">…</span></c-ui.button>
+  {% endif %}
+</c-page-header>
+<div id="test-result" class="empty:hidden mb-4"></div>
+{% if item.planned %}
+  <div class="mb-4 rounded-box border border-blue-200 bg-blue-50 px-5 py-3 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+    This connection is not built into Dakdot yet. Doing these steps now saves time later: Meta's and X's approvals take days.
+  </div>
+{% endif %}
+
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+  <c-section title="Steps" :padded="True">
+    <ol class="grid gap-5">
+      {% for title, body in steps %}
+        <li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
+          <span class="grid size-7 place-items-center rounded-full bg-ink-100 text-sm font-semibold dark:bg-ink-800">{{ forloop.counter }}</span>
+          <div><h3 class="font-medium">{{ title }}</h3><p class="mt-1 text-sm leading-relaxed text-muted [&_code]:rounded [&_code]:bg-ink-100 [&_code]:px-1 [&_code]:text-ink-900 dark:[&_code]:bg-ink-800 dark:[&_code]:text-ink-100">{{ body }}</p></div>
+        </li>
+      {% endfor %}
+    </ol>
+    {% if item.after %}<div class="mt-4 text-sm">{{ item.after|safe }}</div>{% endif %}
+  </c-section>
+
+  <aside class="grid content-start gap-4">
+    <c-section title="Settings" :padded="True">
+      <p class="mb-3 text-xs text-muted [&_code]:rounded [&_code]:bg-ink-100 [&_code]:px-1 dark:[&_code]:bg-ink-800">{{ env_help }}</p>
+      <ul class="grid gap-3">
+        {% for s in item.settings %}
+          <li class="text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <code class="break-all text-xs font-semibold">{{ s.name }}</code>
+              {% if s.is_set %}<c-ui.badge size="sm" color="green">{% if s.secret %}Set{% else %}{{ s.shown|truncatechars:24 }}{% endif %}</c-ui.badge>
+              {% elif s.required %}<c-ui.badge size="sm" color="{% if item.planned %}ink{% else %}red{% endif %}">Missing</c-ui.badge>
+              {% else %}<c-ui.badge size="sm" color="ink">Optional</c-ui.badge>{% endif %}
+            </div>
+            <p class="mt-0.5 text-xs text-muted">{{ s.help }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+      <div class="mt-4" x-data="{ copied: false }">
+        <p class="mb-1 text-xs font-medium">Lines for the .env file</p>
+        <pre x-ref="env" class="overflow-x-auto rounded-control bg-ink-100 p-3 text-xs dark:bg-ink-800">{{ env_block }}</pre>
+        <button type="button" class="link mt-1 text-xs" @click="navigator.clipboard.writeText($refs.env.innerText); copied = true; setTimeout(() => copied = false, 1500)"
+          x-text="copied ? 'Copied' : 'Copy'">Copy</button>
+      </div>
+    </c-section>
+    {% if webhook_url %}
+      <c-section title="Webhook address" :padded="True">
+        <p class="mb-2 text-xs text-muted">Paste this into Meta as the Callback URL. It must be https and reachable from the internet.</p>
+        <code class="block break-all rounded-control bg-ink-100 p-2 text-xs dark:bg-ink-800">{{ webhook_url }}</code>
+      </c-section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

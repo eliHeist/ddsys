@@ -1,0 +1,29 @@
+{% load ui %}
+<div id="conversation-list" hx-get="{{ request.get_full_path }}" hx-trigger="every 15s" hx-target="this" hx-swap="outerHTML">
+  <c-section>
+    {% if page_obj.object_list %}
+      <ul class="divide-y divide-box-border">
+        {% for c in page_obj %}
+          <li>
+            <a href="{% url 'inbox:conversation' c.pk %}?status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="block px-4 py-3 hover:bg-ink-100 dark:hover:bg-ink-800/50 {% if conv and conv.pk == c.pk %}bg-ink-100 dark:bg-ink-800/60{% endif %}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate text-sm font-medium">{{ c.name }}</span>
+                <span class="shrink-0 text-xs text-muted">{{ c.last_message_at|date:"d/m H:i" }}</span>
+              </div>
+              <p class="mt-0.5 truncate text-xs text-muted">{% if c.preview_direction == "out" %}You: {% endif %}{% if c.preview %}{{ c.preview }}{% else %}[{{ c.preview_kind|default:"message" }}]{% endif %}</p>
+              <div class="mt-1 flex flex-wrap gap-1">
+                {% if c.status == "needs_reply" %}<c-ui.badge color="red" size="sm">Needs a reply</c-ui.badge>
+                {% elif c.status == "waiting" %}<c-ui.badge color="amber" size="sm">Draft waiting</c-ui.badge>{% endif %}
+                {% if not c.client_id %}<c-ui.badge color="ink" size="sm">Unknown number</c-ui.badge>{% endif %}
+              </div>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+      {% include "core/_ui.html#pager" %}
+    {% else %}
+      {% include "core/_ui.html#empty" with message="Nothing here." %}
+    {% endif %}
+  </c-section>
+</div>

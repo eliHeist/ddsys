@@ -1,0 +1,35 @@
+{% load ui %}
+{# A product's plans, on its page (projects/project_detail.html). #}
+<c-section title="Plans" count="{{ plans|length }}" class="lg:col-span-2" id="plans">
+  {% if can.money %}<c-slot name="actions"><c-ui.button size="sm" href="{% url 'billing:plan-new' project.pk %}">{% icon "plus" %} Plan</c-ui.button></c-slot>{% endif %}
+  {% if plans %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-xs text-muted"><th class="px-5 py-2 font-medium">Plan</th><th class="px-3 py-2 font-medium">Code</th>
+          <th class="px-3 py-2 font-medium">Billed</th><th class="px-3 py-2 text-right font-medium">Price</th><th class="px-3 py-2 text-right font-medium">Per month</th>
+          <th class="px-3 py-2 text-right font-medium">Subscribers</th><th class="px-5 py-2"></th></tr></thead>
+        <tbody class="divide-y divide-box-border">
+          {% for p in plans %}
+            <tr class="{% if not p.is_active %}text-muted{% endif %}">
+              <td class="px-5 py-2.5"><span class="font-medium">{{ p.name }}</span>{% if not p.is_active %} <c-ui.badge color="ink" size="sm">Retired</c-ui.badge>{% endif %}
+                {% if p.description %}<span class="block text-xs text-muted">{{ p.description|truncatechars:80 }}</span>{% endif %}</td>
+              <td class="px-3 py-2.5"><code class="text-xs">{{ p.code }}</code></td>
+              <td class="px-3 py-2.5">{{ p.get_interval_months_display }}</td>
+              <td class="px-3 py-2.5 text-right tabular-nums">{{ p.amount|number }}</td>
+              <td class="px-3 py-2.5 text-right tabular-nums">{{ p.monthly_value|number }}</td>
+              <td class="px-3 py-2.5 text-right tabular-nums">{{ p.subscriber_count }}</td>
+              <td class="px-5 py-2.5 text-right whitespace-nowrap">
+                {% if can.money %}
+                  {% if p.is_active %}<a class="link" href="{% url 'billing:subscription-new' %}?plan={{ p.pk }}">Subscribe a client</a> · {% endif %}
+                  <a class="link" href="{% url 'billing:plan-edit' p.pk %}">Edit</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {% include "core/_ui.html#empty" with message="No plans yet. Add what the product sells (e.g. Standard, Premium) so subscribers start from a fixed price." %}
+  {% endif %}
+</c-section>

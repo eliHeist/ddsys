@@ -3,6 +3,7 @@ from datetime import date
 from django.core.management.base import BaseCommand
 
 from apps.billing.services.subscriptions import bill_due_subscriptions
+from apps.core.integrations import job_ran
 
 
 class Command(BaseCommand):
@@ -13,6 +14,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         made, errors = bill_due_subscriptions(options.get("date"))
+        if not options.get("date"):
+            job_ran("bill_subscriptions")
         for invoice in made:
             self.stdout.write(f"{invoice.label}: {invoice.client} · {invoice.subscription.title} · {invoice.total:,.0f}")
         for pk, message in errors:

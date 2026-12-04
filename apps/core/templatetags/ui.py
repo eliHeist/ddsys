@@ -11,12 +11,12 @@ register = template.Library()
 PILLS = {
     "gray": {"draft", "cancelled", "void", "lead", "ended"},
     "blue": {"issued", "active"},
-    "amber": {"partial", "on_hold", "paused"},
-    "green": {"paid", "completed", "accepted", "valid", "ok"},
-    "red": {"declined", "overdue"},
+    "amber": {"partial", "on_hold", "paused", "below_minimum"},
+    "green": {"paid", "completed", "accepted", "valid", "ok", "quoted"},
+    "red": {"declined", "overdue", "loss", "rejected"},
 }
 # A quotation that is issued is waiting on the client: amber, not the blue of an issued invoice.
-DOMAIN_OVERRIDES = {("quote", "issued"): "amber"}
+DOMAIN_OVERRIDES = {("quote", "issued"): "amber", ("estimate", "approved"): "blue"}
 
 
 # <c-ui.badge> colour names for the pill colours above.
@@ -85,7 +85,7 @@ ICONS = {
     "printer": "M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z",
     "layers": "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
     "repeat": "M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3",
-    "plus": "M12 5v14M5 12h14", "calendar": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+    "plus": "M12 5v14M5 12h14", "calculator": "M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01", "calendar": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
     "users": "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M21 19c0-2-1.5-3.5-3.5-4",
     "car": "M5 17h14l-1.5-6h-11zM7 17v2M17 17v2M6.5 11l1.5-4h8l1.5 4", "box": "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8",
     "truck": "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z",
@@ -101,7 +101,7 @@ ICONS = {
     "key": "M15 13a5 5 0 10-4.6-3L3 17.4V21h3.6v-2h2v-2h2l1.4-1.4A5 5 0 0015 13zM16.5 7.5h.01", "more": "M5 12h.01M12 12h.01M19 12h.01",
     "coins": "M9 10c3.3 0 6-1.1 6-2.5S12.3 5 9 5 3 6.1 3 7.5 5.7 10 9 10zM3 7.5v4C3 12.9 5.7 14 9 14s6-1.1 6-2.5v-4M3 11.5v4C3 16.9 5.7 18 9 18c1.3 0 2.5-.2 3.5-.5M15 13c3.3 0 6 1.1 6 2.5S18.3 18 15 18s-6-1.1-6-2.5M21 15.5v3c0 1.4-2.7 2.5-6 2.5s-6-1.1-6-2.5v-3",
     "alert": "M12 3l10 18H2zM12 10v5M12 18v.01", "wrench": "M14 7a4 4 0 105 5l-8 8-3-3 8-8zM6 17l-2 2", "phone": "M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z",
-    "file": "M7 3h7l5 5v13H7zM14 3v5h5", "send": "M4 12l16-8-6 16-3-7z", "edit": "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", "trash": "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+    "file": "M7 3h7l5 5v13H7zM14 3v5h5", "chat": "M4 5h16v11H9l-5 4zM8 9h8M8 12h5", "send": "M4 12l16-8-6 16-3-7z", "edit": "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", "trash": "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
 }
 
 

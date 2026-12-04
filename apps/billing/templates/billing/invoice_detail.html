@@ -29,6 +29,11 @@
   {% endif %}
 </c-page-header>
 <div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
+{% if costing.below_cost and can.money %}
+  <div class="mb-4 rounded-box border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+    This invoice ({{ doc.total|number }}) is not above the cost in {{ costing.estimate.label }} ({{ costing.cost|number }}): the job would make no profit.
+  </div>
+{% endif %}
 {% if apply_dialog %}
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-box border border-accent/25 bg-[var(--color-accent-soft)] px-5 py-3 text-sm">
     <p><span class="font-semibold text-fg">{{ doc.client }} has {{ credit|money:doc.currency }} on account</span> <span class="text-muted">from deposits or overpayments, not yet used on an invoice.</span></p>
@@ -38,6 +43,29 @@
 <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
   <div class="grid content-start gap-4">
     <c-section>{% include "billing/partials/_document_lines.html" %}</c-section>
+    {% with parts=doc.installment_rows %}{% if parts %}
+      <c-section title="Installments" count="{{ parts|length }}">
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-xs text-muted"><th class="px-5 py-2 font-medium">Installment</th><th class="px-3 py-2 font-medium">Due</th><th class="px-3 py-2 text-right font-medium">Amount</th>
+            <th class="px-3 py-2 text-right font-medium">Paid</th><th class="px-5 py-2 text-right font-medium"></th></tr></thead>
+          <tbody class="divide-y divide-box-border">
+            {% for part in parts %}
+              <tr>
+                <td class="px-5 py-2.5">{% firstof part.label "Installment" %} <span class="text-muted">{{ forloop.counter }}/{{ parts|length }}</span></td>
+                <td class="px-3 py-2.5">{{ part.due_date|date:"j M Y" }}</td>
+                <td class="px-3 py-2.5 text-right tabular-nums">{{ part.amount|number }}</td>
+                <td class="px-3 py-2.5 text-right tabular-nums">{{ part.paid|number }}</td>
+                <td class="px-5 py-2.5 text-right">
+                  {% if part.paid >= part.amount %}<c-status status="paid" label="Paid" size="sm" />
+                  {% elif not doc.is_draft and doc.is_open and part.due_date < today %}<c-status status="overdue" label="Overdue" size="sm" />
+                  {% elif part.paid %}<c-status status="partial" label="Part paid" size="sm" />{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </c-section>
+    {% endif %}{% endwith %}
     {% if not doc.is_draft %}
       <c-section title="Payments" count="{{ doc.allocations.all|length }}">
         {% include "billing/partials/_allocation_table.html" with allocations=doc.allocations.all %}

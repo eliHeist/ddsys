@@ -152,3 +152,21 @@ class ApiTests(TestCase):
         internal = Project.objects.create(title="Website", kind=Project.Kind.INTERNAL)
         with self.assertRaises(ValidationError):
             create_api_key.sync(self.admin, name="x", product=internal)
+
+    def test_plans_and_installments(self):
+        from apps.billing.services import plans
+        plan = plans.create_plan.sync(self.admin, product=self.product, name="Premium", code="premium",
+                                      interval_months=12, lines=[{"description": "Premium, a year", "unit_price": "1200000"}])
+        self.assertEqual([p["code"] for p in self.get("/product").json()["plans"]], ["premium"])
+        sub = subscriptions.create_subscription.sync(
+            self.admin, client=self.school, plan=plan, start_date=timezone.localdate(), installments=4,
+            external_ref="olympus-premium", auto_issue=True)
+        invoice = subscriptions.invoice_now.sync(sub, self.admin)
+        receipts.record_payment.sync(invoice, self.admin, amount=300000, date=timezone.localdate(), account=self.momo)
+        status = self.get("/customers/olympus-premium/status").json()
+        self.assertEqual(status["subscriptions"][0]["plan"]["code"], "premium")
+        self.assertTrue(status["paid_up"])  # the first of four installments is paid
+        self.assertIsNotNone(status["paid_through"])
+        detail = self.get(f"/invoices/{invoice.pk}").json()
+        self.assertEqual([Decimal(p["paid"]) for p in detail["installments"]], [300000, 0, 0, 0])
+        self.assertIsNone(self.get("/subscriptions").json()["items"][0]["plan"])  # the custom one

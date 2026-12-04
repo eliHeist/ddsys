@@ -1,17 +1,22 @@
 from django.conf import settings
 from django.urls import reverse
 
+from apps.inbox.selectors import attention_count
+
 from . import permissions as p
 
 # (group title, [(label, url name, icon, allowed roles or None for everyone, exact-match?)])
 NAV = [
     ("Work", [
         ("Dashboard", "reports:dashboard", "home", None, True),
+        ("Inbox", "inbox:inbox", "chat", None, False),
         ("Clients", "clients:list", "users", None, False),
         ("Projects", "projects:list", "jobs", None, False),
         ("Products", "projects:products", "layers", None, False),
     ]),
     ("Billing", [
+        ("Estimates", "pricing:estimates", "calculator", None, False),
+        ("Price list", "pricing:price-list", "coins", None, False),
         ("Quotations", "billing:quotations", "file", None, False),
         ("Invoices", "billing:invoices", "receipt", None, False),
         ("Subscriptions", "billing:subscriptions", "repeat", None, False),
@@ -25,6 +30,7 @@ NAV = [
     ]),
     ("Admin", [
         ("Staff", "core:staff", "users", p.ADMINS, False),
+        ("Integrations", "core:integrations", "external", p.ADMINS, False),
         ("API keys", "core:api-keys", "settings", p.ADMINS, False),
         ("Company settings", "core:company", "settings", p.ADMINS, False),
     ]),
@@ -56,6 +62,10 @@ def nav(request):
     for g in groups:
         for i in g["items"]:
             i["active"] = i is best
+    for g in groups:  # chats waiting for a person (one small query; templates render in a sync thread)
+        for i in g["items"]:
+            if i["url"] == reverse("inbox:inbox"):
+                i["badge"] = attention_count()
     can = {"money": everything or staff.role in p.MONEY, "admin": everything or staff.role in p.ADMINS}
     return {"nav": groups, "can": can}
 

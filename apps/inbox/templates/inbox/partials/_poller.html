@@ -1,0 +1,4 @@
+{# Asks for new messages every few seconds; tells the server which draft is on screen, so the draft box is #}
+{# replaced only when a different one has arrived (never while someone is editing the same draft). #}
+<div id="poller"{% if oob %} hx-swap-oob="true"{% endif %} hx-get="{% url 'inbox:messages' conv.pk %}" hx-trigger="every 8s" hx-swap="none"
+     hx-vals='{"draft": "{% if draft %}{{ draft.pk }}{% endif %}", "seen": "{{ signature }}"}'></div>

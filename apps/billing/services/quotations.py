@@ -7,6 +7,8 @@ from apps.core.async_utils import service
 from apps.core.models import CompanySettings
 from apps.core.permissions import EVERYONE, require_role
 
+from apps.pricing.services import check_quotation_price
+
 from .common import assert_draft, assert_project_matches, copy_lines, days_from, replace_lines, today
 
 Status = Quotation.Status
@@ -42,6 +44,7 @@ def update_quotation(quotation, by, *, client, lines, project=None, notes="", te
     quotation.terms, quotation.valid_until = terms, valid_until
     quotation.save()
     replace_lines(quotation, QuotationLine, "quotation", lines)
+    check_quotation_price(quotation)  # a costed quotation never goes below what its estimate allows
     return quotation
 
 
@@ -54,6 +57,7 @@ def issue_quotation(quotation, by):
     assert_draft(quotation)
     if not quotation.lines.exists():
         raise ValidationError("Add at least one line before issuing.")
+    check_quotation_price(quotation)
     quotation.date = today()
     if quotation.valid_until is None or quotation.valid_until < quotation.date:
         quotation.valid_until = days_from(quotation.date, CompanySettings.load().quotation_valid_days)
@@ -79,7 +83,10 @@ def decide_quotation(quotation, by, *, accepted):
 @service
 @transaction.atomic
 def convert_to_invoice(quotation, by):
-    """Copy an issued or accepted quotation's lines into a new draft invoice. Accepts the quotation if needed."""
+    """Start a draft invoice from an issued or accepted quotation: its client, project, lines and notes copied
+    for speed. From then on it is an ordinary draft, edited and issued like any other (a schedule, other
+    lines, even another client). Accepts the quotation if needed. Deposits paid on the quotation are applied
+    when the invoice is issued."""
     require_role(by, *EVERYONE)
     quotation = _lock(quotation)
     if quotation.status not in (Status.ISSUED, Status.ACCEPTED):

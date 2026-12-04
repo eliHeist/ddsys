@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Scheduled jobs{% endblock %}
+{% block content %}
+<c-page-header title="Scheduled jobs" subtitle="Commands the server runs on a timer. Dakdot can't start them itself: set them up once on the server." back_url="{% url 'core:integrations' %}" back_label="Integrations" />
+<c-section>
+  <c-ui.table>
+    <thead><tr><th>Command</th><th>How often</th><th>What it does</th><th>Last run</th></tr></thead>
+    <tbody>
+      {% for j in jobs %}
+        <tr>
+          <td><code class="text-xs">{{ j.name }}</code></td>
+          <td class="text-sm">{{ j.when }}</td>
+          <td class="text-sm text-muted">{{ j.about }}</td>
+          <td class="text-sm">{% if j.last %}<c-ui.badge size="sm" color="{% if j.ok %}green{% else %}amber{% endif %}">{{ j.last|timesince }} ago</c-ui.badge>{% else %}<c-ui.badge size="sm" color="ink">Not seen</c-ui.badge>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </c-ui.table>
+</c-section>
+{% if local_cache %}<p class="mt-2 text-xs text-muted">“Last run” is shared through the cache, which here is in memory: it only shows runs on a production server (database cache or Redis).</p>{% endif %}
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <c-section title="Linux server (cron)" :padded="True">
+    <p class="mb-2 text-sm text-muted">Run <code>crontab -e</code> as the user that runs Dakdot and add these lines (use the full path to <code>uv</code>, from <code>which uv</code>):</p>
+    <pre class="overflow-x-auto rounded-control bg-ink-100 p-3 text-xs dark:bg-ink-800">{% for j in jobs %}{{ j.cron }} cd {{ base_dir }} && /usr/local/bin/uv run python manage.py {{ j.name }} >> logs/{{ j.name }}.log 2>&1
+{% endfor %}</pre>
+  </c-section>
+  <c-section title="Windows (Task Scheduler) or Azure" :padded="True">
+    <ul class="grid list-disc gap-2 pl-5 text-sm text-muted">
+      <li><strong>Windows:</strong> Task Scheduler › Create Task. Action: program <code>uv</code>, arguments <code>run python manage.py process_inbox</code>, start in <code>{{ base_dir }}</code>. Trigger: daily, repeat every 1 minute for 1 day. A second task for <code>bill_subscriptions</code>, daily.</li>
+      <li><strong>Azure App Service:</strong> a WebJob (triggered, with a CRON schedule such as <code>0 * * * * *</code> for every minute; Azure's schedules have seconds first) running the same commands, or a Function / Logic App that calls them.</li>
+    </ul>
+  </c-section>
+</div>
+{% endblock %}

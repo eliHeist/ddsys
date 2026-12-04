@@ -10,6 +10,8 @@ from apps.core.permissions import MONEY
 from apps.finance.models import Account
 from apps.core.http import arender, hx_redirect, redirect_with_message, paginate, service_errors, staff_required, wants_partial
 
+from apps.pricing.selectors import costing
+
 from .editor import editor_page
 
 
@@ -25,7 +27,7 @@ async def quotation_list(request):
 async def quotation_detail(request, pk):
     quotation = await selectors.quotation_detail(pk)
     context = {
-        "doc": quotation, "invoice": quotation.invoice,
+        "doc": quotation, "invoice": quotation.invoice, "costing": costing(quotation.estimate, quotation.total),
         "deposits": [r async for r in selectors.with_credit(quotation.deposits.order_by("date", "id"))],
         "void_dialog": void_dialog(f"Void {quotation.label}", reverse("billing:quotation-void", args=[pk]), "The quotation"),
     }
@@ -75,7 +77,8 @@ async def quotation_decide(request, pk, answer):
 async def quotation_convert(request, pk):
     quotation = await aget_object_or_404(Quotation, pk=pk)
     invoice = await quotations.convert_to_invoice(quotation, request.actor)
-    return redirect_with_message(request, reverse("billing:invoice", args=[invoice.pk]), "Draft invoice made from the quotation. Check it, then issue it.")
+    return redirect_with_message(request, reverse("billing:invoice-edit", args=[invoice.pk]),
+                                 f"Draft invoice started from {quotation.label}. Change what you need, save, then issue it.")
 
 
 @staff_required()

@@ -1,0 +1,4 @@
+{# The poll's answer: out-of-band swaps of what changed (see views.inbox.messages). #}
+{% include "inbox/partials/_messages.html" with oob=True %}
+{% include "inbox/partials/_poller.html" with oob=True %}
+{% if swap_draft %}{% include "inbox/partials/_draft.html" with oob=True %}{% endif %}

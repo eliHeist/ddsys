@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Estimates{% endblock %}
+{% block content %}
+<c-page-header title="Estimates" subtitle="What a job costs us and what to charge. Approved estimates become quotations.">
+  <c-ui.button size="sm" href="{% url 'pricing:price-list' %}">{% icon "coins" %} Price list</c-ui.button>
+  <c-ui.button variant="primary" size="sm" href="{% url 'pricing:estimate-new' %}">{% icon "plus" %} New estimate</c-ui.button>
+</c-page-header>
+<c-list-toolbar target="estimate-rows" q="{{ q }}" status="{{ status }}" placeholder="Search number, title, client"
+  :tabs="[('', 'All'), ('draft', 'Drafts'), ('approved', 'Approved'), ('quoted', 'Quoted'), ('rejected', 'Rejected')]" />
+<c-section>{% include "pricing/partials/_estimate_rows.html" %}</c-section>
+{% endblock %}

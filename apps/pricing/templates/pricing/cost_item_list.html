@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Price list{% endblock %}
+{% block content %}
+<c-page-header title="Price list" subtitle="What we pay for things and what we sell them at. Estimates pick from it, and the AI uses it before guessing.">
+  <c-ui.button size="sm" href="?{% if not show_all %}all=1{% endif %}">{% if show_all %}Hide items not in use{% else %}Show items not in use{% endif %}</c-ui.button>
+  {% if can.money %}<c-ui.button variant="primary" size="sm" href="{% url 'pricing:price-list-new' %}">{% icon "plus" %} New item</c-ui.button>{% endif %}
+</c-page-header>
+<c-section>
+  {% if items %}
+    <c-ui.table>
+      <thead><tr><th>Item</th><th>Type</th><th>Per</th><th class="text-right">We pay</th><th class="text-right">We sell at</th><th class="text-right">Profit</th><th>Supplier</th><th>Updated</th><th></th></tr></thead>
+      <tbody>
+        {% for i in items %}
+          <tr class="{% if not i.is_active %}text-muted{% endif %}">
+            <td>{{ i.name }}{% if i.notes %}<span class="block text-xs text-muted">{{ i.notes }}</span>{% endif %}</td>
+            <td class="text-sm">{{ i.get_category_display }}</td>
+            <td>{{ i.unit }}</td>
+            <td class="text-right tabular-nums">{{ i.unit_cost|number }}</td>
+            <td class="text-right tabular-nums">{% if i.sell_price %}{{ i.sell_price|number }}{% else %}<span class="text-muted">-</span>{% endif %}</td>
+            <td class="text-right tabular-nums">{% if i.sell_price %}{{ i.profit|number }} <c-status status="{% if i.margin < min_margin %}below_minimum{% else %}ok{% endif %}" label="{{ i.margin }}%" size="sm" />{% else %}<span class="text-muted">-</span>{% endif %}</td>
+            <td class="text-sm">{{ i.supplier|default:"-" }}</td>
+            <td class="text-sm text-muted">{{ i.updated_at|date:"d/m/Y" }}{% if i.updated_by %}<span class="block text-xs">{% firstof i.updated_by.get_full_name i.updated_by.email %}</span>{% endif %}</td>
+            <td class="text-right">{% if can.money %}<a class="link" href="{% url 'pricing:price-list-edit' i.pk %}">Edit</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </c-ui.table>
+  {% else %}
+    {% include "core/_ui.html#empty" with message="The price list is empty. Add what you buy and the hourly cost of staff time, so estimates are quick and consistent." %}
+  {% endif %}
+</c-section>
+{% endblock %}

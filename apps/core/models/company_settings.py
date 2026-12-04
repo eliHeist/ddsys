@@ -34,6 +34,14 @@ class CompanySettings(TimeStampedModel):
     receipt_terms = models.TextField(default=DEFAULT_RECEIPT_TERMS, help_text="One term per line")
     receipt_thank_you = models.CharField(max_length=120, default="Thank you for your business.")
 
+    # Pricing (apps.pricing): margin is profit as a share of the price.
+    min_margin_pct = models.DecimalField("Minimum margin %", max_digits=5, decimal_places=2, default=20,
+                                         help_text="No estimate below this is approved without an admin's reason")
+    default_overhead_pct = models.DecimalField("Default overhead %", max_digits=5, decimal_places=2, default=10,
+                                               help_text="Added to an estimate's direct costs for rent, power, data, admin")
+    default_target_margin_pct = models.DecimalField("Default target margin %", max_digits=5, decimal_places=2, default=35,
+                                                    help_text="What suggested prices aim for")
+
     class Meta:
         verbose_name = verbose_name_plural = "Company settings"
 

@@ -1,0 +1,37 @@
+{% load ui %}
+{# An invoice's payment schedule: a deposit now and the balance later, or any parts with their own due dates. #}
+{# Inside the editor form's scope (useInstallments, linesTotal). Read back by billing.forms.parse_installments. #}
+<input type="hidden" name="use_installments" :value="useInstallments ? '1' : '0'">
+<label class="flex items-center gap-2 text-sm font-medium">
+  <input type="checkbox" x-model="useInstallments" class="size-4 accent-[var(--color-accent)]"> Pay in installments
+</label>
+<p class="mt-1 text-xs text-muted">For example 50% deposit now and the balance on completion. A deposit the client already
+  paid for this project or quotation is applied to it when the invoice is issued.</p>
+<template x-if="useInstallments">
+  <div x-data='scheduleEditor({{ schedule|jsattr }}, "{{ today }}")' class="mt-4 grid gap-3">
+    <div class="hidden grid-cols-[minmax(0,1fr)_10rem_8rem_8rem_2.5rem] gap-2 px-1 text-xs font-medium text-muted md:grid">
+      <span>What</span><span>Due</span><span class="text-right">Share or amount</span><span class="text-right">Amount</span><span></span>
+    </div>
+    <template x-for="(row, i) in rows" :key="i">
+      <div class="grid gap-2 rounded-control border border-box-border p-2 md:grid-cols-[minmax(0,1fr)_10rem_8rem_8rem_2.5rem] md:border-0 md:p-0">
+        <input name="inst_label" x-model="row.label" placeholder="e.g. Deposit, On delivery" aria-label="What"
+          class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-3 text-sm focus-ring dark:border-ink-700">
+        <input name="inst_due" type="date" x-model="row.due" required aria-label="Due date"
+          class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-3 text-sm focus-ring dark:border-ink-700">
+        <input name="inst_share" x-model="row.share" required placeholder="50% or 500,000" aria-label="Share or amount"
+          class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-3 text-right text-sm tabular-nums focus-ring dark:border-ink-700">
+        <p class="flex h-9 items-center justify-end text-sm font-medium tabular-nums" x-text="fmt(amount(row))"></p>
+        <div class="flex h-9 items-center justify-end">
+          <button type="button" class="rounded-control p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" @click="remove(i)" aria-label="Remove installment">{% icon "trash" %}</button>
+        </div>
+      </div>
+    </template>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-box-border pt-3">
+      <c-ui.button size="sm" @click="add()">{% icon "plus" %} Add installment</c-ui.button>
+      <p class="text-sm" :class="Math.abs(left) >= rows.length ? 'font-semibold text-red-600' : 'text-muted'">
+        <span x-show="Math.abs(left) < rows.length">Adds up to the total</span>
+        <span x-show="Math.abs(left) >= rows.length" x-text="(left > 0 ? 'Left to assign: ' : 'Over the total by: ') + fmt(Math.abs(left))"></span>
+      </p>
+    </div>
+  </div>
+</template>

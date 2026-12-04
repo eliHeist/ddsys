@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<c-page-header title="{{ title }}" back_url="{{ cancel_url }}" back_label="Back"
+  subtitle="Costs are what the job costs us; selling lines are what the client sees. The profit updates as you type." />
+<form method="post" hx-post="" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]"
+  x-data='estimateEditor({{ editor_cfg|jsattr }})' @lines-total="linesTotal = $event.detail">
+  {% csrf_token %}
+  <div class="grid content-start gap-4">
+    <div id="form-errors" class="text-sm empty:hidden" role="alert"></div>
+    <c-section title="Costs" :padded="True">{% include "pricing/partials/_cost_editor.html" %}</c-section>
+    <c-section title="What the client sees" subtitle="Leave empty and use “Fill from costs” on the estimate page, or write your own lines." :padded="True">
+      {% include "billing/partials/_line_editor.html" %}
+    </c-section>
+  </div>
+  <aside class="grid content-start gap-4">
+    <c-section title="Profit" :padded="True">
+      <p class="mb-3 text-sm font-semibold" :class="{ 'text-red-600': state === 'loss', 'text-amber-700 dark:text-amber-300': state === 'below', 'text-green-700 dark:text-green-400': state === 'ok' }"
+        x-text="(state === 'loss' ? 'No profit' : state === 'below' ? 'Below the minimum margin' : 'Profitable') + ' · ' + margin + '%'"></p>
+      <dl class="grid gap-1.5 text-sm">
+        <div class="flex justify-between"><dt class="text-muted">Total cost</dt><dd class="tabular-nums" x-text="fmt(cost)"></dd></div>
+        <div class="flex justify-between"><dt class="text-muted">Price</dt><dd class="tabular-nums" x-text="fmt(linesTotal)"></dd></div>
+        <div class="flex justify-between font-semibold"><dt>Profit</dt><dd class="tabular-nums" x-text="fmt(profit)"></dd></div>
+        <div class="flex justify-between text-xs"><dt class="text-muted">Suggested</dt><dd class="tabular-nums" x-text="fmt(suggested)"></dd></div>
+        <div class="flex justify-between text-xs"><dt class="text-muted">Lowest without an admin</dt><dd class="tabular-nums" x-text="fmt(floor)"></dd></div>
+      </dl>
+    </c-section>
+    <c-section title="Details" :padded="True">
+      <div class="grid gap-4">
+        {% for field in form %}{% include "billing/partials/_field.html" %}{% endfor %}
+      </div>
+    </c-section>
+    <div class="flex justify-end gap-2">
+      <c-ui.button href="{{ cancel_url }}">Cancel</c-ui.button>
+      <c-ui.button type="submit" variant="primary">Save draft</c-ui.button>
+    </div>
+  </aside>
+</form>
+{% endblock %}

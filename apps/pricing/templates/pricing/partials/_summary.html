@@ -1,0 +1,18 @@
+{% load ui %}
+{# An estimate's numbers (pricing.calc.Summary as `n`). #}
+<c-section title="Profit" :padded="True">
+  <div class="mb-3"><c-status status="{{ n.state }}" label="{{ n.state_label }} · {{ n.margin }}% margin" /></div>
+  <dl class="grid gap-1.5 text-sm">
+    <div class="flex justify-between"><dt class="text-muted">Direct costs</dt><dd class="tabular-nums">{{ n.direct|number }}</dd></div>
+    <div class="flex justify-between"><dt class="text-muted">Overhead ({{ est.overhead_pct|floatformat:"-2" }}%)</dt><dd class="tabular-nums">{{ n.overhead|number }}</dd></div>
+    {% if n.contingency %}<div class="flex justify-between"><dt class="text-muted">Contingency ({{ est.contingency_pct|floatformat:"-2" }}%)</dt><dd class="tabular-nums">{{ n.contingency|number }}</dd></div>{% endif %}
+    <div class="flex justify-between border-t border-box-border pt-1.5 font-medium"><dt>Total cost</dt><dd class="tabular-nums">{{ n.cost|number }}</dd></div>
+    <div class="flex justify-between font-medium"><dt>Price</dt><dd class="tabular-nums">{{ n.price|number }}</dd></div>
+    <div class="flex justify-between text-base font-semibold {% if n.state == 'loss' %}text-red-600{% endif %}"><dt>Profit</dt><dd class="tabular-nums">{{ n.profit|number }}</dd></div>
+    <div class="mt-2 grid gap-1.5 border-t border-box-border pt-2 text-xs">
+      <div class="flex justify-between"><dt class="text-muted">Suggested ({{ n.target_margin|floatformat:"-2" }}% margin)</dt><dd class="tabular-nums">{{ n.suggested|number }}</dd></div>
+      <div class="flex justify-between"><dt class="text-muted">Lowest without an admin ({{ n.min_margin|floatformat:"-2" }}%)</dt><dd class="tabular-nums">{{ n.floor|number }}</dd></div>
+      <div class="flex justify-between"><dt class="text-muted">Room to bring it down</dt><dd class="tabular-nums">{{ n.room|number }}</dd></div>
+    </div>
+  </dl>
+</c-section>
