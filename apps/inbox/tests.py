@@ -413,3 +413,30 @@ class IntegrationPageTests(InboxTestCase):
         call_command("process_inbox", stdout=StringIO())
         from apps.core.integrations import jobs_status
         self.assertTrue(next(j for j in jobs_status() if j["name"] == "process_inbox")["ok"])
+
+
+class JobsPageTests(InboxTestCase):
+    def test_railway_steps(self):
+        self.client.force_login(make_user(StaffProfile.Role.ADMIN, "admin@dakdot.com"))
+        page = self.client.get(reverse("core:jobs"))
+        self.assertContains(page, "*/5 * * * *")
+        self.assertContains(page, "0 3 * * *")
+        self.assertContains(page, "${{web.DATABASE_URL}}")
+
+
+class CatchUpLimitsTests(InboxTestCase):
+    def test_budget_leaves_work_for_the_next_run(self):
+        self.receive()
+        Message.objects.update(created_at=timezone.now() - timedelta(minutes=1))
+        done = services.process_pending(replier=FakeReplier(), budget=timedelta(seconds=-1))
+        self.assertEqual((done["drafts"], done["left"]), (0, 1))
+        self.assertEqual(services.process_pending(replier=FakeReplier())["drafts"], 1)
+
+    def test_media_only_to_shared_storage(self):
+        self.receive(kind="image", extra={"image": {"id": "m-1", "mime_type": "image/jpeg"}})
+        self.assertEqual(services.process_pending()["media"], 0)  # no Azure: left to the web service
+        done = services.process_pending(media=True)
+        self.assertEqual(done["media"], 1)
+        Message.objects.get(kind="image").media.delete()
+        with self.settings(AZURE_MEDIA_CONTAINER="dakdot-media"):
+            self.assertTrue(services.shared_media_storage())

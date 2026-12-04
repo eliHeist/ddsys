@@ -105,9 +105,13 @@ def test_whatsapp():
 
 # --- Scheduled jobs: each command records when it last ran ---
 
+# (command, how often, crontab on our own server (local time), Railway crontab (UTC, at least 5 minutes apart),
+#  late after (the page warns when it has not run for this long), about)
 JOBS = [
-    ("process_inbox", "Every minute", "* * * * *", "Inbox catch-up: drafts and media the webhook missed."),
-    ("bill_subscriptions", "Once a day (e.g. 06:00)", "0 6 * * *", "Makes the invoices for subscriptions that fell due."),
+    ("process_inbox", "Every 1 to 5 minutes", "* * * * *", "*/5 * * * *", timedelta(minutes=15),
+     "Inbox catch-up: drafts and media the webhook missed."),
+    ("bill_subscriptions", "Once a day, 06:00 Kampala", "0 6 * * *", "0 3 * * *", timedelta(days=2),
+     "Makes the invoices for subscriptions that fell due."),
 ]
 
 
@@ -117,11 +121,10 @@ def job_ran(name):
 
 def jobs_status():
     rows = []
-    for name, when, cron, about in JOBS:
+    for name, when, cron, railway_cron, late, about in JOBS:
         last = cache.get(f"job-last-run:{name}")
-        late = timedelta(minutes=5) if name == "process_inbox" else timedelta(days=2)
-        rows.append({"name": name, "when": when, "cron": cron, "about": about, "last": last,
-                     "ok": bool(last) and timezone.now() - last < late})
+        rows.append({"name": name, "when": when, "cron": cron, "railway_cron": railway_cron, "about": about,
+                     "last": last, "ok": bool(last) and timezone.now() - last < late})
     return rows
 
 
@@ -221,8 +224,8 @@ WHATSAPP = Integration(
          <em>WhatsApp Manager › Message templates › Create</em>, category <em>Utility</em>, e.g. name
          <code>invoice_ready</code>: “Hello {{1}}, your invoice {{2}} from Dakdot Creations is ready. Reply here with
          any questions.” Approved templates appear in the Inbox when a chat is past 24 hours."""),
-        ("The every-minute job",
-         """Schedule <code>process_inbox</code> to run every minute (see <a class="link" href="{jobs_url}">Scheduled
+        ("The catch-up job",
+         """Schedule <code>process_inbox</code> to run every few minutes (on Railway: every 5; see <a class="link" href="{jobs_url}">Scheduled
          jobs</a>). The webhook does the work itself; this catches anything missed after a restart."""),
         ("Try it, then switch on automatic replies",
          """Message the number from your phone: it appears in the Inbox and Claude drafts a reply (if Claude is set
