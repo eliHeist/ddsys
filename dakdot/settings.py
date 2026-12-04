@@ -202,6 +202,12 @@ if not SECRETS_KEY and (DEBUG or TESTING):
     SECRETS_KEY = base64.urlsafe_b64encode(hashlib.sha256(SECRET_KEY.encode()).digest()).decode()
 
 BRAND_NAME = env("BRAND_NAME", default="Dakdot")
+
+# "Draft with AI" on estimates (apps/pricing/ai). anthropic (default) or openai; empty key = the button is hidden.
+AI_PROVIDER = env("AI_PROVIDER", default="anthropic")
+AI_MODEL = env("AI_MODEL", default="")  # empty: claude-opus-5-5 for anthropic
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
 DEFAULT_CURRENCY = "UGX"
 
 if not DEBUG and not TESTING:

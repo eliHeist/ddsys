@@ -19,7 +19,7 @@ uv run python manage.py createsuperuser
 uv run uvicorn dakdot.asgi:application --reload --port 8000
 
 # Tests: name the modules (apps/ has no __init__.py, so bare discovery misses them)
-uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests
+uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests
 ```
 
 Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build`. `prebuild` regenerates `src/cotton-ui.sources.css`
@@ -33,7 +33,7 @@ New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL
 Apps are listed **only** in `dakdot/appsConfig.py`; that list feeds `INSTALLED_APPS` and mounts each app's URLs
 (`app/<x>/`, namespaced). `accounts/` (custom email-login `User`, allauth + MFA) sits at the root; the rest are in `apps/`:
 `core` (company settings, staff roles, shared helpers and components), `clients`, `projects`, `billing` (quotations,
-invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `documents` (PDFs), `reports` (dashboard, search).
+invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `documents` (PDFs), `reports` (dashboard, search).
 
 ### Async views + sync services (the key pattern)
 - Views are `async def`. Reads are in each app's `selectors.py` (async ORM). Writes go through `services`
@@ -86,6 +86,22 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `d
   period's months) makes equal parts on each of its invoices. At issue, parts are re-fitted to the final total. `Invoice.refresh_payments` keeps `due_date` = the first unpaid
   installment (so "overdue" means behind schedule) and `paid_until` = the part of the period paid for, in proportion.
   "Paid through" = max `paid_until`.
+
+### Pricing (apps/pricing)
+- `CostItem` = the price list: what we pay per unit and (optional) what we sell at; a selling price must be above
+  the cost. `Estimate` = a job's costs (`EstimateCost`: qty × unit cost × months for recurring fees) + overhead % +
+  contingency %, and its selling lines (`EstimateLine`, what the client sees).
+- Rules in `pricing/calc.py` (margin = profit / price): floor = cost / (1 − `CompanySettings.min_margin_pct`).
+  `services.approve_estimate`: at or below cost is refused for everyone; below the floor needs an ADMIN and a
+  written reason. Approval freezes `approved_cost` / `approved_price`.
+- `make_quotation` creates a draft `Quotation` with `estimate` set; `billing.services.quotations` calls
+  `pricing.services.check_quotation_price` on save and issue, so a costed quote never goes below cost, nor below
+  the floor unless an admin approved that price. Quotations without an estimate are "Not costed".
+- AI draft (`pricing/ai/`): `AI_PROVIDER` anthropic (default, `claude-opus-5-5`) or openai, keys in `.env`. Only the
+  brief, the price list and past costed jobs are sent (no client details). Price-list costs override the AI's;
+  other lines are marked AI suggestions. The AI never sets prices or approves. Tests use a fake drafter.
+- Project page: "Estimated vs actual" from quoted estimates vs expenses (`ExpenseCategory.cost_category` maps
+  expenses to cost types).
 
 ### API (apps/api, django-ninja)
 - Read-only JSON at `/api/v1/` (mounted in `dakdot/urls.py`, outside the appsConfig namespaces so ninja's

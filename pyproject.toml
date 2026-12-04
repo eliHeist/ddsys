@@ -5,6 +5,7 @@ description = "Dakdot Creations internal system: clients, projects, quotations, 
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "anthropic>=2.17.0",
     "django>=6.0.7",
     "django-allauth[mfa]>=65.18.0",
     "django-cotton-ui>=0.3.2",

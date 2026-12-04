@@ -20,6 +20,7 @@
 </c-page-header>
 
 {% include "projects/partials/_money_summary.html" %}
+{% if comparison %}{% include "pricing/partials/_estimate_vs_actual.html" %}{% endif %}
 
 <div class="grid gap-4 lg:grid-cols-2">
   {% if project.is_product %}{% include "billing/partials/_plan_list.html" %}{% endif %}

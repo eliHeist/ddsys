@@ -12,6 +12,8 @@ NAV = [
         ("Products", "projects:products", "layers", None, False),
     ]),
     ("Billing", [
+        ("Estimates", "pricing:estimates", "calculator", None, False),
+        ("Price list", "pricing:price-list", "coins", None, False),
         ("Quotations", "billing:quotations", "file", None, False),
         ("Invoices", "billing:invoices", "receipt", None, False),
         ("Subscriptions", "billing:subscriptions", "repeat", None, False),

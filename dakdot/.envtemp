@@ -48,3 +48,47 @@ AZURE_STATIC_DOMAIN=
 # Cache (API rate limit, sign-in lockouts). Leave unset: memory locally, a database table in production,
 # shared by all workers. Only set it to change that, e.g. CACHE_URL=redis://localhost:6379/1 one day.
 # CACHE_URL=
+
+# "Draft with AI" on estimates. AI_PROVIDER=anthropic (default) or openai. Leave the key empty to hide the button.
+# AI_MODEL empty = claude-opus-5-5. The job description and the price list are sent; client details are not.
+AI_PROVIDER=anthropic
+AI_MODEL=
+ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+
+# --- Messaging and social media (WhatsApp, Instagram, X). Not used yet: for the inbox / social planner. ---
+# Replies Claude may send on its own. False = every reply waits for a person. Sensitive ones (prices, discounts,
+# payments, complaints, deadlines) always wait, whatever this says.
+MESSAGING_AUTO_REPLY=False
+
+# Meta (WhatsApp and Instagram share one Meta developer app). developers.facebook.com > your app > Settings > Basic.
+META_APP_ID=
+# Also checks that incoming webhooks really come from Meta (X-Hub-Signature-256).
+META_APP_SECRET=
+META_GRAPH_VERSION=v23.0
+# A string you make up; enter the same one in the app's webhook settings. Webhook URL: https://<your domain>/app/inbox/webhook/meta/
+META_WEBHOOK_VERIFY_TOKEN=
+
+# WhatsApp Business Platform (Cloud API). App > WhatsApp > API setup.
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_BUSINESS_ACCOUNT_ID=
+# A permanent System User token (Business settings > System users), with whatsapp_business_messaging and
+# whatsapp_business_management. Not the 24-hour test token.
+WHATSAPP_ACCESS_TOKEN=
+
+# Instagram (a Business account linked to the Facebook Page).
+FACEBOOK_PAGE_ID=
+INSTAGRAM_ACCOUNT_ID=
+# System User token with instagram_basic, instagram_content_publish, instagram_manage_messages,
+# pages_show_list, pages_read_engagement. Can be the same token as WhatsApp's if that user has both.
+INSTAGRAM_ACCESS_TOKEN=
+
+# X (developer.x.com > Projects & Apps > your app > Keys and tokens). Posting uses the user's access token and
+# secret (read and write, plus Direct Messages for DMs). Reading DMs needs a paid X API plan.
+X_API_KEY=
+X_API_SECRET=
+X_ACCESS_TOKEN=
+X_ACCESS_TOKEN_SECRET=
+X_BEARER_TOKEN=
+# Webhooks for X DMs (Account Activity API) are signed with X_API_SECRET; this names the environment you set up.
+X_WEBHOOK_ENV=

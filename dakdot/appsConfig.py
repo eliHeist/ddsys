@@ -15,6 +15,8 @@ app_configs = [
 
 	{ 'app_name': 'apps.billing', 'url': 'app/billing/', 'namespace': 'billing' },
 
+	{ 'app_name': 'apps.pricing', 'url': 'app/pricing/', 'namespace': 'pricing' },
+
 	{ 'app_name': 'apps.finance', 'url': 'app/finance/', 'namespace': 'finance' },
 
 	{ 'app_name': 'apps.documents', 'url': 'app/documents/', 'namespace': 'documents' },

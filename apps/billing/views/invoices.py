@@ -12,6 +12,8 @@ from apps.core.http import (arender, avalidate, error_response, form_errors, hx_
 from apps.core.permissions import MONEY
 from apps.finance.models import Account
 
+from apps.pricing.selectors import costing
+
 from .editor import editor_page
 
 
@@ -34,6 +36,7 @@ async def invoice_detail(request, pk):
         void["message"] += f" The {invoice.amount_paid:,.0f} paid towards it goes back to {invoice.client} as credit."
     return await arender(request, "billing/invoice_detail.html", {
         "doc": invoice, "credit": credit, "today": timezone.localdate(),
+        "costing": costing(invoice.quotation.estimate if invoice.quotation_id else None, invoice.total),
         "payment_dialog": payment_dialog(invoice, accounts) if invoice.is_open else None,
         "apply_dialog": apply_credit_dialog(invoice, credit) if credit > 0 else None,
         "void_dialog": void,

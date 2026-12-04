@@ -6,6 +6,7 @@
   {% endif %}
   <c-ui.button href="{% url 'billing:invoice-new' %}?project={{ project.pk }}">{% icon "plus" %} Invoice</c-ui.button>
 {% elif project.kind == "client" %}
+  <c-ui.button href="{% url 'pricing:estimate-new' %}?project={{ project.pk }}">{% icon "calculator" %} Estimate</c-ui.button>
   <c-ui.button href="{% url 'billing:quotation-new' %}?project={{ project.pk }}">{% icon "plus" %} Quotation</c-ui.button>
   <c-ui.button variant="primary" href="{% url 'billing:invoice-new' %}?project={{ project.pk }}">{% icon "plus" %} Invoice</c-ui.button>
 {% endif %}

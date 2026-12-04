@@ -66,6 +66,34 @@
       get left() { return this.linesTotal - this.rows.reduce((t, r) => t + this.amount(r), 0); },
       fmt(n) { return Math.round(n).toLocaleString('en-US'); },
     }));
+
+    // The estimate editor (pricing/estimate_form.html): cost rows, and the live profit summary. The same sums as
+    // apps/pricing/calc.py; the server recomputes everything when it saves and approves.
+    Alpine.data('estimateEditor', (cfg) => ({
+      costs: cfg.costs.length ? cfg.costs : [],
+      priceList: cfg.priceList, minMargin: cfg.minMargin,
+      overhead: cfg.pcts.overhead, contingency: cfg.pcts.contingency, target_margin: cfg.pcts.target_margin,
+      linesTotal: 0, pick: '',
+      num(v) { return parseFloat(String(v ?? '').replace(/,/g, '')) || 0; },
+      blank() { return { description: '', category: 'materials', quantity: '1', unit: '', unit_cost: '', months: 1, item: '', source: 'manual', confidence: '', note: '' }; },
+      add() { this.costs.push(this.blank()); },
+      addItem() {
+        const item = this.priceList.find((i) => String(i.id) === String(this.pick));
+        if (item) this.costs.push({ ...this.blank(), description: item.name, category: item.category, unit: item.unit, unit_cost: item.unit_cost, item: item.id, source: 'price_list' });
+        this.pick = '';
+      },
+      remove(i) { this.costs.splice(i, 1); },
+      amount(c) { return this.num(c.quantity) * this.num(c.unit_cost) * (parseInt(c.months) || 1); },
+      get direct() { return this.costs.reduce((t, c) => t + this.amount(c), 0); },
+      get cost() { return this.direct + Math.ceil(this.direct * this.num(this.overhead) / 100) + Math.ceil(this.direct * this.num(this.contingency) / 100); },
+      priceFor(margin) { return this.cost > 0 ? Math.ceil(this.cost / (1 - this.num(margin) / 100)) : 0; },
+      get floor() { return this.priceFor(this.minMargin); },
+      get suggested() { return this.priceFor(this.target_margin); },
+      get profit() { return this.linesTotal - this.cost; },
+      get margin() { return this.linesTotal > 0 ? (this.profit / this.linesTotal * 100).toFixed(1) : '0.0'; },
+      get state() { return this.linesTotal <= this.cost ? 'loss' : (this.linesTotal < this.floor ? 'below' : 'ok'); },
+      fmt(n) { return Math.round(n).toLocaleString('en-US'); },
+    }));
   });
 
   // Value of a project secret: POST so it is never cached or prefetched; the server logs who asked.

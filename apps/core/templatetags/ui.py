@@ -11,12 +11,12 @@ register = template.Library()
 PILLS = {
     "gray": {"draft", "cancelled", "void", "lead", "ended"},
     "blue": {"issued", "active"},
-    "amber": {"partial", "on_hold", "paused"},
-    "green": {"paid", "completed", "accepted", "valid", "ok"},
-    "red": {"declined", "overdue"},
+    "amber": {"partial", "on_hold", "paused", "below_minimum"},
+    "green": {"paid", "completed", "accepted", "valid", "ok", "quoted"},
+    "red": {"declined", "overdue", "loss", "rejected"},
 }
 # A quotation that is issued is waiting on the client: amber, not the blue of an issued invoice.
-DOMAIN_OVERRIDES = {("quote", "issued"): "amber"}
+DOMAIN_OVERRIDES = {("quote", "issued"): "amber", ("estimate", "approved"): "blue"}
 
 
 # <c-ui.badge> colour names for the pill colours above.
@@ -85,7 +85,7 @@ ICONS = {
     "printer": "M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z",
     "layers": "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
     "repeat": "M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3",
-    "plus": "M12 5v14M5 12h14", "calendar": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+    "plus": "M12 5v14M5 12h14", "calculator": "M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01", "calendar": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
     "users": "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M21 19c0-2-1.5-3.5-3.5-4",
     "car": "M5 17h14l-1.5-6h-11zM7 17v2M17 17v2M6.5 11l1.5-4h8l1.5 4", "box": "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8",
     "truck": "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z",

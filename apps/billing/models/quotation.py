@@ -17,6 +17,8 @@ class Quotation(BillingDocument):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     valid_until = models.DateField(null=True, blank=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+    estimate = models.ForeignKey("pricing.Estimate", null=True, blank=True, on_delete=models.PROTECT, related_name="quotations",
+                                 help_text="The costing behind it. Without one the quotation is \"not costed\".")
 
     history = HistoricalRecords(excluded_fields=["updated_at"])
 

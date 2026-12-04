@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ est.title }}{% endblock %}
+{% block content %}
+<c-page-header title="{{ est.title }}" back_url="{% url 'pricing:estimates' %}" back_label="Estimates">
+  <c-slot name="meta">
+    <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+      <c-status status="{{ est.status }}" domain="estimate" label="{{ est.get_status_display }}" />
+      <span>{{ est.number }}</span>
+      <a class="link" href="{% url 'clients:detail' est.client_id %}">{{ est.client }}</a>
+      {% if est.project %}· <a class="link" href="{% url 'projects:detail' est.project_id %}">{{ est.project.title }}</a>{% endif %}
+      {% if est.source == "ai" %}<c-ui.badge color="ink" size="sm">Drafted with AI</c-ui.badge>{% endif %}
+    </div>
+  </c-slot>
+  {% if est.is_draft %}
+    <c-ui.button href="{% url 'pricing:estimate-edit' est.pk %}">{% icon "edit" %} Edit</c-ui.button>
+    {% if price_dialog %}<c-ui.button @click='$dispatch("open-dialog", {{ price_dialog|jsattr }})'>Set price</c-ui.button>{% endif %}
+    {% if can.money %}<c-ui.button variant="primary" @click='$dispatch("open-dialog", {{ approve_dialog|jsattr }})'>{% icon "check" %} Approve</c-ui.button>{% endif %}
+    <c-ui.button variant="danger" :outlined="True" hx-post="{% url 'pricing:estimate-delete' est.pk %}" hx-confirm="Delete this draft estimate?">Delete</c-ui.button>
+  {% elif est.status == "approved" or est.status == "quoted" and not live_quotation %}
+    <c-ui.button hx-post="{% url 'pricing:estimate-reopen' est.pk %}" hx-confirm="Back to a draft? Its approval is cleared.">Reopen</c-ui.button>
+    <c-ui.button variant="primary" hx-post="{% url 'pricing:estimate-quote' est.pk %}">{% icon "file" %} Make quotation</c-ui.button>
+  {% elif live_quotation %}
+    <c-ui.button href="{% url 'billing:quotation' live_quotation.pk %}">{% icon "file" %} {{ live_quotation.label }}</c-ui.button>
+    {% if live_quotation.status == "draft" %}<c-ui.button hx-post="{% url 'pricing:estimate-reopen' est.pk %}" hx-confirm="Back to a draft? Its draft quotation is deleted, to be made again after approval.">Reopen</c-ui.button>{% endif %}
+  {% endif %}
+  {% if est.status == "draft" or est.status == "approved" %}
+    <c-ui.button variant="danger" :outlined="True" hx-post="{% url 'pricing:estimate-reject' est.pk %}" hx-confirm="Mark this estimate rejected?">Rejected</c-ui.button>
+  {% endif %}
+</c-page-header>
+<div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
+
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+  <div class="grid content-start gap-4">
+    {% if est.is_draft and ai %}
+      <c-section title="Draft the costs with AI" :padded="True">
+        <form hx-post="{% url 'pricing:estimate-ai' est.pk %}" hx-disabled-elt="find button" class="grid gap-3">
+          {% csrf_token %}
+          <c-ui.textarea name="brief" height="md" placeholder="Describe the job: items, quantities, sizes, finishing, deadline, delivery...">{{ est.brief }}</c-ui.textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-muted">Sends this description and the price list; not the client's details. Its costs are added for you to check.</p>
+            <c-ui.button type="submit" size="sm">{% icon "plus" %} Suggest costs<span class="htmx-indicator ml-1">…</span></c-ui.button>
+          </div>
+        </form>
+      </c-section>
+    {% elif est.brief %}
+      <c-section title="The job" :padded="True"><p class="whitespace-pre-line text-sm">{{ est.brief }}</p></c-section>
+    {% endif %}
+    {% if est.ai_assumptions %}
+      <c-section title="AI assumptions and questions" :padded="True">
+        <ul class="grid list-disc gap-1 pl-5 text-sm">{% for line in est.ai_assumptions.splitlines %}<li>{{ line }}</li>{% endfor %}</ul>
+      </c-section>
+    {% endif %}
+    <c-section title="Costs" count="{{ est.costs.all|length }}">
+      {% include "pricing/partials/_cost_table.html" %}
+    </c-section>
+    <c-section title="What the client sees">
+      {% if est.is_draft %}
+        <c-slot name="actions">
+          <c-ui.button size="sm" hx-post="{% url 'pricing:estimate-fill' est.pk %}" hx-vals='{"mode": "each"}' hx-confirm="Replace the selling lines with one per cost, at the target margin?">Fill from costs</c-ui.button>
+          <c-ui.button size="sm" hx-post="{% url 'pricing:estimate-fill' est.pk %}" hx-vals='{"mode": "single"}' hx-confirm="Replace the selling lines with one line at the suggested price?">One line</c-ui.button>
+        </c-slot>
+      {% endif %}
+      {% if est.lines.all %}{% include "billing/partials/_document_lines.html" with doc=est %}
+      {% else %}{% include "core/_ui.html#empty" with message="No selling lines yet. Fill them from the costs, or write them in Edit." %}{% endif %}
+    </c-section>
+  </div>
+  <aside class="grid content-start gap-4">
+    {% include "pricing/partials/_summary.html" %}
+    {% if est.approved_at %}
+      <c-section title="Approval" :padded="True">
+        <p class="text-sm">By {% firstof est.approved_by.get_full_name est.approved_by.email %} on {{ est.approved_at|date:"j M Y" }}, at {{ est.approved_price|number }}.</p>
+        {% if est.override_reason %}<p class="mt-2 text-sm"><span class="font-medium text-amber-700 dark:text-amber-300">Below the {{ est.min_margin_pct|floatformat:"-2" }}% minimum:</span> {{ est.override_reason }}</p>{% endif %}
+      </c-section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

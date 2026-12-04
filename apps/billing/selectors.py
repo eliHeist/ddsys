@@ -77,13 +77,13 @@ async def outstanding():
 
 
 async def invoice_detail(pk):
-    return await Invoice.objects.select_related("client", "project", "quotation", "subscription", "created_by").prefetch_related(
+    return await Invoice.objects.select_related("client", "project", "quotation__estimate", "subscription", "created_by").prefetch_related(
         "lines", "installments", Prefetch("allocations", queryset=Allocation.objects.select_related("receipt__account")
                           .filter(receipt__status=Receipt.Status.VALID))).aget(pk=pk)
 
 
 async def quotation_detail(pk):
-    return await Quotation.objects.select_related("client", "project", "created_by").prefetch_related(
+    return await Quotation.objects.select_related("client", "project", "created_by", "estimate").prefetch_related(
         "lines", "invoices").aget(pk=pk)
 
 

@@ -29,6 +29,11 @@
   {% endif %}
 </c-page-header>
 <div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
+{% if costing.below_cost and can.money %}
+  <div class="mb-4 rounded-box border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+    This invoice ({{ doc.total|number }}) is not above the cost in {{ costing.estimate.label }} ({{ costing.cost|number }}): the job would make no profit.
+  </div>
+{% endif %}
 {% if apply_dialog %}
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-box border border-accent/25 bg-[var(--color-accent-soft)] px-5 py-3 text-sm">
     <p><span class="font-semibold text-fg">{{ doc.client }} has {{ credit|money:doc.currency }} on account</span> <span class="text-muted">from deposits or overpayments, not yet used on an invoice.</span></p>

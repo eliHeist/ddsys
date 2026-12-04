@@ -2,6 +2,7 @@ from django.shortcuts import aget_object_or_404
 from django.urls import reverse
 
 from apps.billing.selectors import product_plans, product_subscriptions
+from apps.pricing.selectors import estimate_vs_actual
 from apps.core.http import arender, form_page, paginate, staff_required, wants_partial
 
 from .. import selectors
@@ -36,8 +37,10 @@ async def project_detail(request, pk):
     project = await aget_object_or_404(Project.objects.select_related("client", "lead"), pk=pk)
     if project.is_product:
         request.nav_url = reverse("projects:products")
-    context = {"project": project, "money": await selectors.money_summary(project), **await selectors.documents(project),
-               **await selectors.secrets(project)}
+    money = await selectors.money_summary(project)
+    context = {"project": project, "money": money, **await selectors.documents(project), **await selectors.secrets(project)}
+    if project.kind == Kind.CLIENT:
+        context["comparison"] = await estimate_vs_actual(project, money)
     if project.is_product or project.kind == Kind.CLIENT:
         context |= await product_subscriptions(project)
     if project.is_product:
