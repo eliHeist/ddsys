@@ -42,6 +42,8 @@ class Project(TimeStampedModel):
     lead = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                              related_name="led_projects", help_text="Who is in charge of this project")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    services = models.ManyToManyField("projects.Service", blank=True, related_name="projects",
+                                      help_text="What kind of work it is; income is split equally between them")
 
     history = HistoricalRecords()
 

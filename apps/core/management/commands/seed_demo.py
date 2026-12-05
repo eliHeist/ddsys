@@ -42,6 +42,22 @@ def line(description, price, quantity=1, lump=False, note=""):
             "is_lump_sum": lump, "note": note}
 
 
+# which services each demo project is (several split its income equally on the Reports page); one left untagged
+SERVICES = {"DotScholar": ["dev"], "Garagebaker": ["dev"], "Dakdot website and brand refresh": ["dev", "brand"],
+            "Hotel website and booking page": ["dev", "brand"], "Brand refresh": ["brand"],
+            "Brand identity and packaging": ["brand"], "Launch video": ["motion"], "Signage and brand kit": ["brand"],
+            "Online booking platform": ["dev"], "Instagram reels, festive season": ["motion"],
+            "Clinic website": ["dev"]}
+
+
+def tag_services():
+    from apps.projects.models import Project, Service
+
+    by_code = {s.code: s for s in Service.objects.all()}
+    for project in Project.objects.filter(title__in=SERVICES):
+        project.services.set([by_code[c] for c in SERVICES[project.title] if c in by_code])
+
+
 class Command(BaseCommand):
     help = "Fill a development database with a year of demo data (clients, products, projects, money). DEBUG only."
 
@@ -70,6 +86,7 @@ class Command(BaseCommand):
             self.subscriptions_billing()
             self.estimates()
             self.chats()
+            tag_services()
         self.report()
 
     # --- who ---

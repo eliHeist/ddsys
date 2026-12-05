@@ -165,6 +165,25 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `p
 `apps/documents/pdf.py` (the Dakdot look on fpdf2, DM Sans in `documents/fonts/dmsans/`) + `layouts.py` (invoice /
 quotation, receipt, client statement). `documents:pdf` serves them inline. Drafts have no PDF.
 
+### Design language (reference: Admin › Design, `core:design`, `/app/settings/design/`)
+- From dakdot.com: **black and white are the brand**. Light = ink `#0b0d10` on white, dark = paper `#e9ecef` on ink;
+  the primary button is the page's opposite colour. Tokens in `static/src/theme.css` (`bg-surface`, `bg-raised`,
+  `border-rule`, `text-fg`, `text-muted`, `text-danger`, `bg-danger-soft`...): never hard-code `bg-white`,
+  `red-600`, `dark:` pairs; tokens already follow the mode.
+- **Colour means a service**: red development, blue brand design, yellow motion (`--color-service-<code>`), only on
+  service tags, filters and charts, always in that order with a legend. **Statuses** have their own muted
+  green / amber / red and always carry a word (`<c-status>`); "in play" (issued, active) is an ink outline.
+- Inter Tight; pill buttons, inputs, badges, filters (`.segmented`); 12px boxes with hairlines, no shadows (only
+  things that float: menus, dialogs, palette, toasts). Motif: **the Dot** (`<c-dot>`): current menu item,
+  attention counts, loading, empty states. `<c-logo>` / `<c-logo mark>` is the website's wordmark.
+- Shell: collapsible rail (`<c-rail>`, `[` key), breadcrumbs, command palette (Ctrl K / `/`: search + actions),
+  "+ New" menu, alerts bell (`reports/alerts.py`). Charts: `apps/core/charts.py` + `<c-chart.stacked>` /
+  `<c-chart.share>` (server-drawn SVG, hover tooltips, a table view).
+- Services: `projects.Service` (dev / brand / motion, made by a migration), `Project.services` (several).
+  Reports (`reports:reports`, MONEY): money figures and income by service, a project's income split equally
+  between its services, the rest "Not tagged". Dashboard: Needs attention + Coming up (7 days).
+- Signed-out pages use `<c-layout.signin>`; PDFs are ink on white with the wordmark (`documents/assets/dakdot-wordmark.svg`).
+
 ### Templates / UI
 Templates live **in each app** (`apps/<app>/templates/<app>/`, with `partials/`); keep files small and use components.
 Shared pieces are in `apps/core/templates/`: `base.html` (app shell), `cotton/` (`<c-page-header>`, `<c-section>`,

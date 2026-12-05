@@ -24,6 +24,7 @@ NAV = [
         ("Receipts", "billing:receipts", "check", p.MONEY, False),
     ]),
     ("Money", [
+        ("Reports", "reports:reports", "pie", p.MONEY, False),
         ("Accounts", "finance:accounts", "cash", p.MONEY, False),
         ("Expenses", "finance:expenses", "box", p.MONEY, False),
         ("Owed back", "finance:loans", "coins", p.MONEY, False),

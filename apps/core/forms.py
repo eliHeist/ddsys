@@ -22,9 +22,8 @@ def clean_number(text, default="0"):
 
 # The look of django-cotton-ui's form controls (<c-ui.input>, <c-ui.select.native>, <c-ui.textarea> at size "sm"),
 # for plain Django widgets rendered with {{ field }} in core/form.html. Keep in step with the kit's templates.
-KIT_CONTROL = ("block w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] text-sm text-ink-900 "
-               "shadow-[var(--shadow-input)] placeholder:text-ink-400 focus-ring disabled:cursor-not-allowed "
-               "disabled:opacity-50 dark:border-ink-700 dark:text-ink-100 dark:placeholder:text-ink-500")
+KIT_CONTROL = ("block w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] text-sm text-fg "
+               "placeholder:text-muted focus-ring disabled:cursor-not-allowed disabled:opacity-50")
 KIT_WIDGET_CLASSES = {
     "input": f"{KIT_CONTROL} px-3 py-1.5",
     "select": f"{KIT_CONTROL} px-3 py-1.5",
@@ -34,6 +33,8 @@ KIT_WIDGET_CLASSES = {
 
 
 def kit_widget_class(widget):
+    if isinstance(widget, ChipSelect):
+        return "peer sr-only"
     if isinstance(widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple, forms.RadioSelect)):
         return KIT_WIDGET_CLASSES["checkbox"]
     if isinstance(widget, forms.Select):
@@ -41,6 +42,15 @@ def kit_widget_class(widget):
     if isinstance(widget, forms.Textarea):
         return KIT_WIDGET_CLASSES["textarea"]
     return KIT_WIDGET_CLASSES["input"]
+
+
+class ChipSelect(forms.CheckboxSelectMultiple):
+    """Several choices shown as pill chips (core/form.html). With `dot`, each chip has a coloured dot from
+    --color-<dot>-<value>, e.g. dot="service" for services (choice values are their codes)."""
+
+    def __init__(self, *args, dot="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.dot = dot
 
 
 class Styled:

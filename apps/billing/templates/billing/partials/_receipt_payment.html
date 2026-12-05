@@ -13,6 +13,6 @@
     <div class="flex justify-between gap-3"><dt class="text-muted">Transaction ID</dt><dd>{{ receipt.reference|default:"-" }}</dd></div>
     <div class="flex justify-between gap-3"><dt class="text-muted">Recorded by</dt><dd>{% firstof receipt.received_by.get_full_name receipt.received_by.email "-" %}</dd></div>
     <div class="grid gap-1"><dt class="text-muted">Being payment for</dt><dd>{{ receipt.being_payment_for }}</dd></div>
-    {% if receipt.status == "void" %}<div class="grid gap-1 rounded-control bg-red-50 p-2 text-red-800 dark:bg-red-950/30 dark:text-red-200"><dt class="font-medium">Voided {{ receipt.voided_at|date:"j M Y" }}</dt><dd>{{ receipt.void_reason }}</dd></div>{% endif %}
+    {% if receipt.status == "void" %}<div class="grid gap-1 rounded-control bg-danger-soft p-2 text-danger "><dt class="font-medium">Voided {{ receipt.voided_at|date:"j M Y" }}</dt><dd>{{ receipt.void_reason }}</dd></div>{% endif %}
   </dl>
 </c-section>

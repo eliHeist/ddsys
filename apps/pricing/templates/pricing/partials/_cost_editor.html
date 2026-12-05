@@ -8,25 +8,25 @@
     <div class="grid gap-2 rounded-control border border-box-border p-2 lg:grid-cols-[minmax(0,1fr)_9rem_5rem_5rem_7rem_4rem_7rem_2.5rem] lg:border-0 lg:p-0">
       <div>
         <input name="cost_description" x-model="c.description" required placeholder="e.g. A3 colour print, designer hours" aria-label="Cost"
-          class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-3 text-sm focus-ring dark:border-ink-700">
-        <p class="mt-0.5 text-xs" x-show="c.source !== 'manual'" :class="c.source === 'ai' ? 'text-amber-700 dark:text-amber-300' : 'text-muted'"
+          class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-3 text-sm focus-ring ">
+        <p class="mt-0.5 text-xs" x-show="c.source !== 'manual'" :class="c.source === 'ai' ? 'text-warning ' : 'text-muted'"
           x-text="c.source === 'ai' ? 'AI suggestion, check it' + (c.note ? ': ' + c.note : '') : 'From the price list'"></p>
       </div>
       <select name="cost_category" x-model="c.category" aria-label="Type"
-        class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-sm focus-ring dark:border-ink-700">
+        class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-2 text-sm focus-ring ">
         {% for value, label in categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
       </select>
       <input name="cost_quantity" x-model="c.quantity" inputmode="decimal" aria-label="Quantity"
-        class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-3 text-right text-sm tabular-nums focus-ring dark:border-ink-700">
+        class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-3 text-right text-sm tabular-nums focus-ring ">
       <input name="cost_unit" x-model="c.unit" placeholder="page" aria-label="Unit"
-        class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-sm focus-ring dark:border-ink-700">
+        class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-2 text-sm focus-ring ">
       <input name="cost_unit_cost" x-model="c.unit_cost" x-mask:dynamic="$money($input, '.', ',', 0)" inputmode="numeric" aria-label="Unit cost"
-        class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-3 text-right text-sm tabular-nums focus-ring dark:border-ink-700">
+        class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-3 text-right text-sm tabular-nums focus-ring ">
       <input name="cost_months" x-model="c.months" inputmode="numeric" aria-label="Months" :title="'Recurring fees: months included'"
-        class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-right text-sm tabular-nums focus-ring dark:border-ink-700">
+        class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-2 text-right text-sm tabular-nums focus-ring ">
       <p class="flex h-9 items-center justify-end text-sm font-medium tabular-nums" x-text="fmt(amount(c))"></p>
       <div class="flex h-9 items-center justify-end">
-        <button type="button" class="rounded-control p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" @click="remove(i)" aria-label="Remove cost">{% icon "trash" %}</button>
+        <button type="button" class="rounded-control p-1.5 text-danger hover:bg-danger-soft " @click="remove(i)" aria-label="Remove cost">{% icon "trash" %}</button>
       </div>
       <input type="hidden" name="cost_item" :value="c.item">
       <input type="hidden" name="cost_source" :value="c.source">
@@ -39,7 +39,7 @@
       <c-ui.button size="sm" @click="add()">{% icon "plus" %} Add cost</c-ui.button>
       {% if price_list %}
         <select x-model="pick" @change="addItem()" aria-label="Add from the price list"
-          class="block h-8 rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-sm focus-ring dark:border-ink-700">
+          class="block h-8 rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-2 text-sm focus-ring ">
           <option value="">Add from the price list…</option>
           {% for item in price_list %}<option value="{{ item.id }}">{{ item.name }}: costs {{ item.unit_cost }}{% if item.sell_price %}, sells {{ item.sell_price }}{% endif %} / {{ item.unit }}</option>{% endfor %}
         </select>

@@ -1,4 +1,4 @@
-"""The Dakdot document look, drawn with fpdf2: the centred logo, a teal accent, Inter Tight (the app's font), narrow
+"""The Dakdot document look, drawn with fpdf2 (black and white, like dakdot.com): the centred wordmark, ink accents, Inter Tight (the app's font), narrow
 margins, and the contact line at the foot of every page. Layouts (layouts.py) use these helpers and never touch fpdf2 directly
 for styling, so restyling happens here."""
 
@@ -12,14 +12,13 @@ from fpdf.enums import XPos, YPos
 HERE = Path(__file__).resolve().parent
 FONTS = HERE / "fonts" / "intertight"
 FONT = "InterTight"
-LOGO = HERE / "assets" / "dakdot-logo.svg"  # includes "Digital Solutions. Design Excellence."
-LOGO_WIDTH = 46  # mm; the logo is 172 x 79, so about 21 mm tall
+LOGO = HERE / "assets" / "dakdot-wordmark.svg"  # the dakdot.com wordmark (its "o" is the Dot), 163 x 36
+LOGO_WIDTH = 36  # mm, so about 8 mm tall
 MARGIN_X, MARGIN_TOP, MARGIN_BOTTOM = 9, 7, 14
-ACCENT = (98, 153, 150)      # #629996, the teal on the paper invoices
-ACCENT_SOFT = (221, 232, 232)
-INK = (24, 24, 27)
-MUTED = (110, 110, 110)
-GOLD = (232, 190, 92)
+ACCENT = (11, 13, 16)        # ink #0b0d10: header bands, labels, rules
+ACCENT_SOFT = (230, 232, 235)  # hairlines between rows
+INK = (11, 13, 16)
+MUTED = (91, 98, 108)
 NEXT = {"new_x": XPos.LMARGIN, "new_y": YPos.NEXT}
 RIGHT = {"new_x": XPos.RIGHT, "new_y": YPos.TOP}
 
@@ -49,12 +48,12 @@ class DakdotPDF(FPDF):
         if self.page_no() > 1:
             self.set_y(MARGIN_TOP)
             return
-        x, top = (self.w - LOGO_WIDTH) / 2, MARGIN_TOP
+        x, top = (self.w - LOGO_WIDTH) / 2, MARGIN_TOP + 4
         try:
-            self.image(self._uploaded_logo() or LOGO, x=x, y=top, w=LOGO_WIDTH)
+            info = self.image(self._uploaded_logo() or LOGO, x=x, y=top, w=LOGO_WIDTH)
         except (OSError, ValueError, RuntimeError):
-            self.image(LOGO, x=x, y=top, w=LOGO_WIDTH)
-        self.set_y(top + LOGO_WIDTH * 79 / 172 + 6)
+            info = self.image(LOGO, x=x, y=top, w=LOGO_WIDTH)
+        self.set_y(top + info.rendered_height + 9)
 
     def _uploaded_logo(self):
         """The logo from the company settings, read through the storage (disk or Azure Blob), or None."""
@@ -168,7 +167,7 @@ class DakdotPDF(FPDF):
             self.cell(w * 0.20, 7, value, align="R", **NEXT)
 
     def grid(self, headers, rows, widths, aligns, header_fill=ACCENT):
-        """A plain table: teal header band, light rules between rows."""
+        """A plain table: ink header band, hairlines between rows."""
         self.font(9, bold=True, color=(255, 255, 255))
         self.set_fill_color(*header_fill)
         for text, width, align in zip(headers, widths, aligns):

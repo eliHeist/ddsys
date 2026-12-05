@@ -4,7 +4,7 @@
 {% block content %}
 <c-page-header title="Inbox" subtitle="WhatsApp and Instagram messages. Claude drafts each reply; routine ones go out on their own when automatic replies are on, the rest wait for you." />
 {% if not configured %}
-  <div class="mb-4 rounded-box border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+  <div class="mb-4 rounded-box border border-warning/30 bg-warning-soft px-5 py-3 text-sm text-warning ">
     No channel is connected yet. {% if can.admin %}Set up <a class="link font-medium" href="{% url 'core:integration' 'whatsapp' %}">WhatsApp</a> or <a class="link font-medium" href="{% url 'core:integration' 'instagram' %}">Instagram</a> step by step.{% else %}Ask an admin to set it up (Admin › Integrations).{% endif %}
   </div>
 {% endif %}
@@ -12,7 +12,7 @@
   <div class="min-w-0">
     <nav class="mb-2 flex flex-wrap gap-1 text-xs" aria-label="Channel">
       {% for value, label in channel_choices %}
-        <a href="?status={{ status }}&channel={{ value }}" class="rounded-control px-2.5 py-1 {% if channel_filter == value %}bg-ink-200 font-medium dark:bg-ink-700{% else %}text-muted hover:bg-ink-100 dark:hover:bg-ink-800{% endif %}">{{ label }}</a>
+        <a href="?status={{ status }}&channel={{ value }}" class="rounded-control px-2.5 py-1 {% if channel_filter == value %}bg-raised font-medium {% else %}text-muted hover:bg-raised {% endif %}">{{ label }}</a>
       {% endfor %}
     </nav>
     <c-list-toolbar target="conversation-list" q="{{ q }}" status="{{ status }}" :tabs="tabs" placeholder="Search name or number" />

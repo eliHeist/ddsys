@@ -3,18 +3,26 @@ from functools import partial
 from django import forms
 from django.contrib.auth import get_user_model
 
-from apps.core.forms import KIT_WIDGET_CLASSES, Styled
+from apps.core.forms import KIT_WIDGET_CLASSES, ChipSelect, Styled
 
-from .models import Project, ProjectSecret
+from .models import Project, ProjectSecret, Service
+
+
+def services_field():
+    """Several services, as chips with their colour dot. Values are codes, so the chips can pick the colour."""
+    return forms.ModelMultipleChoiceField(queryset=Service.objects.all(), to_field_name="code", required=False,
+                                          widget=ChipSelect(dot="service"), label="Services")
 
 
 class ProjectForm(Styled, forms.ModelForm):
     """Client work or an internal project. The kind is fixed by the page that creates it (?kind=internal) and
     never changes on edit; internal projects have no client field. Products use ProductForm."""
 
+    services = services_field()
+
     class Meta:
         model = Project
-        fields = ("title", "client", "status", "lead", "start_date", "due_date", "description")
+        fields = ("title", "client", "status", "lead", "start_date", "due_date", "services", "description")
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "due_date": forms.DateInput(attrs={"type": "date"}),
@@ -40,10 +48,11 @@ class ProductForm(Styled, forms.ModelForm):
                 (Project.Status.COMPLETED, "Retired")]
 
     status = forms.ChoiceField(choices=STATUSES, initial=Project.Status.ACTIVE)
+    services = services_field()
 
     class Meta:
         model = Project
-        fields = ("title", "code", "status", "description")
+        fields = ("title", "code", "status", "services", "description")
         labels = {"title": "Name"}
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 

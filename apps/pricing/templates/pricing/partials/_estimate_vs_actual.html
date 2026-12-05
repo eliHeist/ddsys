@@ -7,12 +7,12 @@
       <tbody class="divide-y divide-box-border">
         <tr><td class="px-5 py-2">Price / invoiced</td><td class="px-3 py-2 text-right tabular-nums">{{ comparison.quoted|number }}</td><td class="px-5 py-2 text-right tabular-nums">{{ comparison.invoiced|number }}</td></tr>
         <tr><td class="px-5 py-2">Cost / spent</td><td class="px-3 py-2 text-right tabular-nums">{{ comparison.est_cost|number }}</td>
-          <td class="px-5 py-2 text-right tabular-nums {% if comparison.spent > comparison.est_cost %}font-semibold text-red-600{% endif %}">{{ comparison.spent|number }}</td></tr>
+          <td class="px-5 py-2 text-right tabular-nums {% if comparison.spent > comparison.est_cost %}font-semibold text-danger{% endif %}">{{ comparison.spent|number }}</td></tr>
         <tr class="font-semibold"><td class="px-5 py-2">Profit</td><td class="px-3 py-2 text-right tabular-nums">{{ comparison.est_profit|number }} <span class="text-xs font-normal text-muted">({{ comparison.est_margin }}%)</span></td>
           <td class="px-5 py-2 text-right tabular-nums">{{ comparison.actual_profit|number }} <span class="text-xs font-normal text-muted">({{ comparison.actual_margin }}%)</span></td></tr>
         {% for label, est, act in comparison.by_type %}
           <tr class="text-xs text-muted"><td class="px-5 py-1.5 pl-8">{{ label }}</td><td class="px-3 py-1.5 text-right tabular-nums">{{ est|number }}</td>
-            <td class="px-5 py-1.5 text-right tabular-nums {% if act > est %}text-red-600{% endif %}">{{ act|number }}</td></tr>
+            <td class="px-5 py-1.5 text-right tabular-nums {% if act > est %}text-danger{% endif %}">{{ act|number }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -20,5 +20,5 @@
   <p class="border-t border-box-border px-5 py-2.5 text-xs text-muted">
     {% if comparison.cost_left >= 0 %}{{ comparison.cost_left|number }} of the estimated cost is still to be spent.{% else %}Spending is {{ comparison.overspent|number }} over the estimate.{% endif %}
     Estimated costs include overhead; expenses count by their category's “counts as” type (Admin › expense categories).
-  </p>
+ </p>
 </c-section>

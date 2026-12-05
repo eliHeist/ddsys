@@ -4,8 +4,8 @@
     <main class="mx-auto max-w-3xl px-4 py-12">
         <c-ui.card>
             <div class="mb-8">
-                <h1 class="text-2xl font-bold text-slate-900">{% trans "Email Addresses" %}</h1>
-                <p class="mt-1 text-slate-600">{% trans "Manage the email addresses associated with your account." %}</p>
+                <h1 class="text-2xl font-bold text-fg">{% trans "Email Addresses" %}</h1>
+                <p class="mt-1 text-muted">{% trans "Manage the email addresses associated with your account." %}</p>
             </div>
 
             {% if emailaddresses %}
@@ -13,7 +13,7 @@
                 {% csrf_token %}
                 {% for radio in emailaddress_radios %}
                     {% with emailaddress=radio.emailaddress %}
-                    <label class="flex items-center justify-between gap-4 rounded-lg border border-slate-200 p-3">
+                    <label class="flex items-center justify-between gap-4 rounded-lg border border-rule p-3">
                         <span class="flex items-center gap-3">
                             <input type="radio" name="email" value="{{ emailaddress.email }}" {% if radio.checked %}checked{% endif %} id="{{ radio.id }}">
                             <span>{{ emailaddress.email }}</span>
@@ -37,12 +37,12 @@
                 </div>
             </form>
             {% else %}
-            <p class="text-slate-600">{% trans "You currently do not have any email address set up." %}</p>
+            <p class="text-muted">{% trans "You currently do not have any email address set up." %}</p>
             {% endif %}
 
             {% if can_add_email %}
-            <div class="mt-8 border-t border-slate-200 pt-6">
-                <h2 class="text-lg font-semibold text-slate-900 mb-4">{% trans "Add Email Address" %}</h2>
+            <div class="mt-8 border-t border-rule pt-6">
+                <h2 class="text-lg font-semibold text-fg mb-4">{% trans "Add Email Address" %}</h2>
                 <form method="post" action="{% url 'account_email' %}" class="grid gap-4">
                     {% csrf_token %}
                     <c-ui.field>

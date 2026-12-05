@@ -1,9 +1,9 @@
 {% load ui %}
-<div id="messages"{% if oob %} hx-swap-oob="true"{% endif %} class="grid max-h-[60vh] content-start gap-2 overflow-y-auto rounded-box border border-box-border bg-ink-50 p-3 dark:bg-ink-900/40"
+<div id="messages"{% if oob %} hx-swap-oob="true"{% endif %} class="grid max-h-[60vh] content-start gap-2 overflow-y-auto rounded-box border border-rule bg-surface p-3"
      x-data x-init="$el.scrollTop = $el.scrollHeight">
   {% for m in chat %}
     <div class="flex {% if m.direction == 'out' %}justify-end{% endif %}">
-      <div class="max-w-[85%] rounded-box px-3 py-2 text-sm shadow-sm {% if m.direction == 'out' %}bg-green-50 dark:bg-green-950/40{% else %}bg-white dark:bg-ink-800{% endif %}">
+      <div class="max-w-[85%] rounded-box px-3 py-2 text-sm {% if m.direction == 'out' %}border border-rule-strong bg-surface{% else %}bg-raised{% endif %}">
         {% if m.media %}
           {% if m.kind == "image" %}<a href="{{ m.media.url }}" target="_blank"><img src="{{ m.media.url }}" alt="Picture from the client" class="mb-1 max-h-56 rounded-control"></a>
           {% elif m.kind == "audio" %}<audio controls src="{{ m.media.url }}" class="mb-1 max-w-full"></audio>
@@ -15,10 +15,10 @@
         <p class="mt-1 text-right text-[11px] text-muted">
           {{ m.sent_at|default:m.created_at|date:"d/m H:i" }}
           {% if m.direction == "out" %}· {% if m.sent_by %}{% firstof m.sent_by.get_full_name m.sent_by.email %}{% elif m.from_app %}from the {{ conv.get_channel_display }} app{% else %}Claude (automatic){% endif %}
-            · {% if m.status == "failed" %}<span class="text-red-600">failed</span>{% else %}{{ m.get_status_display|lower }}{% endif %}{% endif %}
+            · {% if m.status == "failed" %}<span class="text-danger">failed</span>{% else %}{{ m.get_status_display|lower }}{% endif %}{% endif %}
         </p>
         {% if m.status == "failed" %}
-          <p class="mt-1 text-xs text-red-600">{{ m.error }}</p>
+          <p class="mt-1 text-xs text-danger">{{ m.error }}</p>
           <form hx-post="{% url 'inbox:reply' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" class="mt-1 text-right">{% csrf_token %}
             <input type="hidden" name="draft" value="{{ m.pk }}"><input type="hidden" name="body" value="{{ m.body }}">
             <input type="hidden" name="document" value="{{ m.document_ref }}">

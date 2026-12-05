@@ -15,7 +15,7 @@
   {% if est.is_draft %}
     <c-ui.button href="{% url 'pricing:estimate-edit' est.pk %}">{% icon "edit" %} Edit</c-ui.button>
     {% if price_dialog %}<c-ui.button @click='$dispatch("open-dialog", {{ price_dialog|jsattr }})'>Set price</c-ui.button>{% endif %}
-    {% if can.money %}<c-ui.button variant="primary" @click='$dispatch("open-dialog", {{ approve_dialog|jsattr }})'>{% icon "check" %} Approve</c-ui.button>{% endif %}
+ {% if can.money %}<c-ui.button variant="primary" @click='$dispatch("open-dialog", {{ approve_dialog|jsattr }})'>{% icon "check" %} Approve</c-ui.button>{% endif %}
     <c-ui.button variant="danger" :outlined="True" hx-post="{% url 'pricing:estimate-delete' est.pk %}" hx-confirm="Delete this draft estimate?">Delete</c-ui.button>
   {% elif est.status == "approved" or est.status == "quoted" and not live_quotation %}
     <c-ui.button hx-post="{% url 'pricing:estimate-reopen' est.pk %}" hx-confirm="Back to a draft? Its approval is cleared.">Reopen</c-ui.button>
@@ -39,7 +39,7 @@
           <c-ui.textarea name="brief" height="md" placeholder="Describe the job: items, quantities, sizes, finishing, deadline, delivery...">{{ est.brief }}</c-ui.textarea>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs text-muted">Sends this description and the price list; not the client's details. Its costs are added for you to check.</p>
-            <c-ui.button type="submit" size="sm">{% icon "plus" %} Suggest costs<span class="htmx-indicator ml-1">…</span></c-ui.button>
+ <c-ui.button type="submit" size="sm">{% icon "plus" %} Suggest costs<span class="htmx-indicator ml-1">…</span></c-ui.button>
           </div>
         </form>
       </c-section>
@@ -73,7 +73,7 @@
     {% if est.approved_at %}
       <c-section title="Approval" :padded="True">
         <p class="text-sm">By {% firstof est.approved_by.get_full_name est.approved_by.email %} on {{ est.approved_at|date:"j M Y" }}, at {{ est.approved_price|number }}.</p>
-        {% if est.override_reason %}<p class="mt-2 text-sm"><span class="font-medium text-amber-700 dark:text-amber-300">Below the {{ est.min_margin_pct|floatformat:"-2" }}% minimum:</span> {{ est.override_reason }}</p>{% endif %}
+        {% if est.override_reason %}<p class="mt-2 text-sm"><span class="font-medium text-warning ">Below the {{ est.min_margin_pct|floatformat:"-2" }}% minimum:</span> {{ est.override_reason }}</p>{% endif %}
       </c-section>
     {% endif %}
   </aside>

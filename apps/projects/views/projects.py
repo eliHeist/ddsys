@@ -7,17 +7,19 @@ from apps.core.http import arender, form_page, paginate, staff_required, wants_p
 
 from .. import selectors
 from ..forms import form_for
-from ..models import Project
+from ..models import Project, Service
 
 Kind = Project.Kind
 
 
 async def _list(request, *, kinds, title, products):
     status, query = request.GET.get("status", "open"), request.GET.get("q", "").strip()
-    page = await paginate(selectors.projects_for(status, query, kinds), request)
+    service = request.GET.get("service", "")
+    page = await paginate(selectors.projects_for(status, query, kinds, service), request)
     template = "projects/partials/_project_rows.html" if wants_partial(request, "project-rows") else "projects/project_list.html"
     return await arender(request, template, {"page_obj": page, "q": query, "status": status, "title": title,
-                                             "products": products})
+                                             "products": products, "service": service,
+                                             "services": [s async for s in Service.objects.all()]})
 
 
 @staff_required()
@@ -34,7 +36,7 @@ async def product_list(request):
 
 @staff_required()
 async def project_detail(request, pk):
-    project = await aget_object_or_404(Project.objects.select_related("client", "lead"), pk=pk)
+    project = await aget_object_or_404(Project.objects.select_related("client", "lead").prefetch_related("services"), pk=pk)
     if project.is_product:
         request.nav_url = reverse("projects:products")
     money = await selectors.money_summary(project)

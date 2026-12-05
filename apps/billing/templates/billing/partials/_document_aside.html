@@ -11,7 +11,7 @@
     {% if costing %}<div class="flex justify-between gap-3"><dt class="text-muted">Costing</dt><dd class="text-right"><a class="link" href="{% url 'pricing:estimate' costing.estimate.pk %}">{{ costing.estimate.label }}</a><span class="block text-xs text-muted">cost {{ costing.cost|number }} · profit {{ costing.profit|number }} ({{ costing.margin }}%)</span></dd></div>{% endif %}
     {% if doc.quotation_id %}<div class="flex justify-between gap-3"><dt class="text-muted">From quotation</dt><dd><a class="link" href="{% url 'billing:quotation' doc.quotation_id %}">{{ doc.quotation.label }}</a></dd></div>{% endif %}
     <div class="flex justify-between gap-3"><dt class="text-muted">Made by</dt><dd>{% firstof doc.created_by.get_full_name doc.created_by.email "-" %}</dd></div>
-    {% if doc.is_void %}<div class="grid gap-1 rounded-control bg-red-50 p-2 text-red-800 dark:bg-red-950/30 dark:text-red-200"><dt class="font-medium">Voided {{ doc.voided_at|date:"j M Y" }}</dt><dd>{{ doc.void_reason }}</dd></div>{% endif %}
+    {% if doc.is_void %}<div class="grid gap-1 rounded-control bg-danger-soft p-2 text-danger "><dt class="font-medium">Voided {{ doc.voided_at|date:"j M Y" }}</dt><dd>{{ doc.void_reason }}</dd></div>{% endif %}
   </dl>
 </c-section>
 {% if doc.notes %}<c-section title="Notes" :padded="True"><p class="whitespace-pre-line text-sm">{{ doc.notes }}</p></c-section>{% endif %}

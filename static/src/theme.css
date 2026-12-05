@@ -38,6 +38,11 @@
     --color-warning: #a86b12;
     --color-danger: #b42318;
     --color-info: #0b0d10;
+    /* soft fills behind status text (notices, error boxes): follow the mode through the status colour */
+    --color-success-soft: color-mix(in oklab, var(--color-success) 10%, transparent);
+    --color-warning-soft: color-mix(in oklab, var(--color-warning) 12%, transparent);
+    --color-danger-soft: color-mix(in oklab, var(--color-danger) 10%, transparent);
+    --color-on-danger: #ffffff;               /* text on a danger fill */
 
     /* services (dakdot.com): development, motion, brand design */
     --color-service-dev: #db1f2b;
@@ -128,6 +133,7 @@
     --color-service-motion: #c4961a;           /* #f2c230 is too light for the dark band */
     --color-service-brand: #6f8fe0;            /* #274595 is too dark on ink */
     --color-service-none: #6b727c;
+    --color-on-danger: #0b0d10;
 
     --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px var(--color-rule);
     --focus-ring-color: var(--color-fg);

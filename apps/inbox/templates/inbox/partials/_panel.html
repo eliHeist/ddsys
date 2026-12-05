@@ -24,7 +24,7 @@
       <p class="mb-3 text-xs text-muted">Not on any client. Link it so Claude can answer about their invoices.</p>
       {% if clients %}
         <form hx-post="{% url 'inbox:link' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" class="mb-3 grid gap-2">{% csrf_token %}
-          <select name="client" aria-label="Client" class="block h-9 w-full rounded-control border border-ink-300 bg-[var(--color-input-bg)] px-2 text-sm focus-ring dark:border-ink-700">
+          <select name="client" aria-label="Client" class="block h-9 w-full rounded-control border border-rule-strong bg-[var(--color-input-bg)] px-2 text-sm focus-ring ">
             <option value="">Choose a client…</option>
             {% for pk, name in clients %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}
           </select>

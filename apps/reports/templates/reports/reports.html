@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<c-page-header title="Reports" subtitle="Money now, and what each service earned over the last 12 months." />
+
+<div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+  {% include "core/_ui.html#stat" with label="Owed to Dakdot" value=outstanding|money %}
+  {% include "core/_ui.html#stat" with label="Money in this month" value=month.in|money %}
+  {% include "core/_ui.html#stat" with label="Money out this month" value=month.out|money %}
+  {% include "core/_ui.html#stat" with label="Net this month" value=month.net|money %}
+</div>
+
+<div class="grid gap-4 lg:grid-cols-3">
+  <c-section title="Income by service" subtitle="{{ period.0|date:'M Y' }} to {{ period.1|date:'M Y' }} · client payments and other income. A project with several services shares its income equally." :padded="True" class="lg:col-span-3">
+    {% if year_income %}
+      <c-chart.stacked :chart="income_chart" title="Income by service per month, last 12 months" />
+    {% else %}
+      {% include "core/_ui.html#empty" with message="No income in the last 12 months." %}
+    {% endif %}
+  </c-section>
+
+  <c-section title="Share of the year" subtitle="{{ year_income|money }} in all" :padded="True" class="lg:col-span-2">
+    {% if year_income %}
+      <c-chart.share :chart="income_share" title="Share of the last 12 months' income by service" />
+      <p class="mt-4 text-xs text-muted">"Not tagged" is income from projects without a service, or with no project. Tag projects on their edit page to place it.</p>
+    {% else %}
+      {% include "core/_ui.html#empty" with message="Nothing to share out yet." %}
+    {% endif %}
+  </c-section>
+
+  <c-section title="Accounts">
+    <c-slot name="actions"><c-ui.button size="sm" variant="ghost" href="{% url 'finance:accounts' %}">All</c-ui.button></c-slot>
+    <ul class="divide-y divide-rule">
+      {% for a in accounts %}
+        <li class="flex items-center justify-between px-5 py-3 text-sm"><a class="link" href="{% url 'finance:account' a.pk %}">{{ a.name }}</a><span class="font-semibold tabular-nums">{{ a.balance|money }}</span></li>
+      {% empty %}
+        <li class="px-5 py-3 text-sm text-muted">No accounts yet.</li>
+      {% endfor %}
+    </ul>
+  </c-section>
+</div>
+{% endblock %}

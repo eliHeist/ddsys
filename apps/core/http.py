@@ -105,15 +105,16 @@ async def asave(form):
 
 async def form_page(request, *, form_class, template="core/form.html", instance=None, success_url, title,
                     initial=None, extra=None, cancel_url=None, submit="Save"):
-    """Generic create/edit page for a ModelForm. GET shows the form; a valid POST saves and redirects."""
+    """Generic create/edit page for a ModelForm. GET shows the form; a valid POST saves and redirects. Forms are
+    built in a thread: a ModelForm reads its instance's many-to-many values (e.g. a project's services)."""
     if request.method == "POST":
-        form = form_class(request.POST, request.FILES, instance=instance)
+        form = await sync_to_async(form_class)(request.POST, request.FILES, instance=instance)
         if await avalidate(form):
             obj = await asave(form)
             return hx_redirect(request, success_url(obj) if callable(success_url) else success_url)
         status = 422
     else:
-        form, status = form_class(instance=instance, initial=initial or {}), None
+        form, status = await sync_to_async(form_class)(instance=instance, initial=initial or {}), None
     context = {"form": form, "title": title, "cancel_url": cancel_url, "submit": submit, **(extra or {})}
     return await arender(request, template, context, status=status)
 

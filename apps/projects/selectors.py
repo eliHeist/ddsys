@@ -11,9 +11,12 @@ FILTERS = {"open": (Project.Status.LEAD, Project.Status.ACTIVE, Project.Status.O
            "completed": (Project.Status.COMPLETED,), "cancelled": (Project.Status.CANCELLED,)}
 
 
-def projects_for(status="", query="", kinds=(Project.Kind.CLIENT, Project.Kind.INTERNAL)):
+def projects_for(status="", query="", kinds=(Project.Kind.CLIENT, Project.Kind.INTERNAL), service=""):
     """Projects of the given kinds (the Projects page: client work and internal; the Products page: products)."""
-    projects = Project.objects.select_related("client", "lead").filter(kind__in=kinds)
+    projects = (Project.objects.select_related("client", "lead").prefetch_related("services")
+                .filter(kind__in=kinds))
+    if service:
+        projects = projects.filter(services__code=service)
     if status in FILTERS:
         projects = projects.filter(status__in=FILTERS[status])
     if query:

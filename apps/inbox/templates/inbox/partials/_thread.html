@@ -5,15 +5,15 @@
     <c-section :padded="True">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="flex items-center gap-2 text-base font-semibold">{{ conv.name }} <c-ui.badge color="{% if conv.channel == 'instagram' %}blue{% else %}green{% endif %}" size="sm">{{ conv.get_channel_display }}</c-ui.badge></h2>
+          <h2 class="flex items-center gap-2 text-base font-semibold">{{ conv.name }} <c-ui.badge color="gray" size="sm">{{ conv.get_channel_display }}</c-ui.badge></h2>
           <p class="text-xs text-muted">{% if conv.channel == "instagram" %}{% if conv.profile_name %}@{{ conv.profile_name }}{% endif %}{% else %}{{ number }}{% if conv.profile_name and conv.client_id %} · “{{ conv.profile_name }}” on WhatsApp{% endif %}{% endif %}</p>
-          <p class="mt-1 text-xs {% if conv.window_open %}text-muted{% else %}text-amber-700 dark:text-amber-300{% endif %}">
+          <p class="mt-1 text-xs {% if conv.window_open %}text-muted{% else %}text-warning {% endif %}">
             {% if conv.window_open %}You can reply freely until {{ conv.window_closes_at|date:"D H:i" }}.
             {% elif can_reply %}More than 24 hours since their last message: you can still reply (Instagram's human agent window, 7 days); Claude can't.
-            {% elif conv.last_inbound_at %}More than 24 hours since their last message: {% if channel.HAS_TEMPLATES %}only an approved template can be sent.{% else %}Instagram allows no message until they write again.{% endif %}{% endif %}
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-2">
+ {% elif conv.last_inbound_at %}More than 24 hours since their last message: {% if channel.HAS_TEMPLATES %}only an approved template can be sent.{% else %}Instagram allows no message until they write again.{% endif %}{% endif %}
+ </p>
+ </div>
+ <div class="flex flex-wrap gap-2">
           <form hx-post="{% url 'inbox:pause' conv.pk %}" hx-target="#thread" hx-swap="outerHTML">{% csrf_token %}
             {% if conv.ai_paused %}<input type="hidden" name="paused" value="0"><c-ui.button type="submit" size="sm">Resume automatic replies</c-ui.button>
             {% else %}<input type="hidden" name="paused" value="1"><c-ui.button type="submit" size="sm">Pause automatic replies</c-ui.button>{% endif %}
@@ -60,9 +60,9 @@
           </form>
         {% empty %}
           <p class="text-sm text-muted">No approved templates. Make them in Meta's WhatsApp Manager (e.g. “Hello {% templatetag openvariable %}1{% templatetag closevariable %}, your invoice {% templatetag openvariable %}2{% templatetag closevariable %} is ready.”); they appear here once approved.</p>
-        {% endfor %}
-      </c-section>
-    {% endif %}
-  </div>
-  {% include "inbox/partials/_panel.html" %}
+ {% endfor %}
+ </c-section>
+ {% endif %}
+ </div>
+ {% include "inbox/partials/_panel.html" %}
 </div>

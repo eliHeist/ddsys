@@ -6,7 +6,7 @@
       {% for c in est.costs.all %}
         <tr>
           <td>{{ c.description }}
-            {% if c.source == "ai" %}<span class="block text-xs text-amber-700 dark:text-amber-300">AI suggestion ({{ c.ai_confidence|default:"?" }} confidence) — check: {{ c.ai_note }}</span>
+            {% if c.source == "ai" %}<span class="block text-xs text-warning ">AI suggestion ({{ c.ai_confidence|default:"?" }} confidence) — check: {{ c.ai_note }}</span>
             {% elif c.source == "price_list" %}<span class="block text-xs text-muted">From the price list{% if c.ai_note %} · {{ c.ai_note }}{% endif %}</span>{% endif %}</td>
           <td class="text-sm text-muted">{{ c.get_category_display }}</td>
           <td class="text-right tabular-nums">{{ c.quantity|floatformat:"-2" }} {{ c.unit }}{% if c.months > 1 %} × {{ c.months }} mo{% endif %}</td>

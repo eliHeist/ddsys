@@ -16,7 +16,7 @@
   </div>
   <aside class="grid content-start gap-4">
     <c-section title="Profit" :padded="True">
-      <p class="mb-3 text-sm font-semibold" :class="{ 'text-red-600': state === 'loss', 'text-amber-700 dark:text-amber-300': state === 'below', 'text-green-700 dark:text-green-400': state === 'ok' }"
+      <p class="mb-3 text-sm font-semibold" :class="{ 'text-danger': state === 'loss', 'text-warning ': state === 'below', 'text-success ': state === 'ok' }"
         x-text="(state === 'loss' ? 'No profit' : state === 'below' ? 'Below the minimum margin' : 'Profitable') + ' · ' + margin + '%'"></p>
       <dl class="grid gap-1.5 text-sm">
         <div class="flex justify-between"><dt class="text-muted">Total cost</dt><dd class="tabular-nums" x-text="fmt(cost)"></dd></div>

@@ -2,47 +2,56 @@
 {% load ui %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<c-page-header title="Hello{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}" subtitle="{{ today|date:'l j F Y' }}" />
-<div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-  {% include "core/_ui.html#stat" with label="Owed to Dakdot" value=outstanding|money %}
-  {% if month %}
-    {% include "core/_ui.html#stat" with label="Money in this month" value=month.in|money %}
-    {% include "core/_ui.html#stat" with label="Money out this month" value=month.out|money %}
-    {% include "core/_ui.html#stat" with label="Net this month" value=month.net|money %}
-  {% endif %}
-</div>
-<div class="grid gap-4 lg:grid-cols-2">
-  <c-section title="Overdue invoices" count="{{ overdue|length }}">
-    {% include "reports/partials/_invoice_mini.html" with invoices=overdue empty="Nothing overdue." %}
-  </c-section>
-  {% if accounts %}
-    <c-section title="Accounts">
-      <c-slot name="actions"><c-ui.button size="sm" variant="ghost" href="{% url 'finance:accounts' %}">All</c-ui.button></c-slot>
-      <ul class="divide-y divide-box-border">
-        {% for a in accounts %}
-          <li class="flex items-center justify-between px-5 py-3 text-sm"><a class="link" href="{% url 'finance:account' a.pk %}">{{ a.name }}</a><span class="font-semibold tabular-nums">{{ a.balance|money }}</span></li>
+<c-page-header title="Hello{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}" subtitle="{{ today|date:'l j F Y' }}">
+</c-page-header>
+
+<div class="grid gap-4 lg:grid-cols-5">
+  {# what needs a person: the header's alerts and the dashboard's own, then the overdue invoices themselves #}
+  <div class="grid content-start gap-4 lg:col-span-3">
+    <c-section title="Needs attention">
+      {% if alerts or attention %}
+        <ul class="divide-y divide-rule">
+          {% for a in alerts %}{% include "reports/partials/_attention_row.html" %}{% endfor %}
+          {% for a in attention %}{% include "reports/partials/_attention_row.html" %}{% endfor %}
+        </ul>
+      {% else %}
+        {% include "core/_ui.html#empty" with message="Nothing waiting. All clear." %}
+      {% endif %}
+    </c-section>
+    {% if overdue %}
+      <c-section title="Overdue invoices" count="{{ overdue|length }}">
+        <c-slot name="actions"><c-ui.button size="sm" variant="ghost" href="{% url 'billing:invoices' %}?status=overdue">All</c-ui.button></c-slot>
+        {% include "reports/partials/_invoice_mini.html" with invoices=overdue empty="" %}
+      </c-section>
+    {% endif %}
+    <c-section title="Active projects" count="{{ projects|length }}">
+      <c-slot name="actions"><c-ui.button size="sm" variant="ghost" href="{% url 'projects:list' %}">All</c-ui.button></c-slot>
+      {% include "projects/partials/_project_list.html" with projects=projects %}
+    </c-section>
+  </div>
+
+  {# the next 7 days, by day #}
+  <c-section title="Coming up" subtitle="The next 7 days" class="content-start self-start lg:col-span-2">
+    {% if days %}
+      <ol class="divide-y divide-rule">
+        {% for d in days %}
+          <li class="px-5 py-3">
+            <p class="eyebrow mb-2">{% if d.day == today %}Today{% else %}{{ d.day|date:"l j M" }}{% endif %}</p>
+            <ul class="grid gap-2">
+              {% for r in d.rows %}
+                <li><a href="{{ r.url }}" class="group flex items-baseline gap-3 text-sm">
+                  <span class="w-24 shrink-0 text-xs text-muted">{{ r.kind }}</span>
+                  <span class="min-w-0 flex-1 truncate group-hover:underline">{{ r.text }}</span>
+                  {% if r.meta %}<span class="shrink-0 text-xs tabular-nums text-muted">{% if r.kind == "Payment due" %}{{ r.meta|number }}{% else %}{{ r.meta }}{% endif %}</span>{% endif %}
+                </a></li>
+              {% endfor %}
+            </ul>
+          </li>
         {% endfor %}
-      </ul>
-    </c-section>
-  {% endif %}
-  <c-section title="Quotations waiting for an answer" count="{{ waiting_quotations|length }}">
-    {% include "clients/partials/_document_list.html" with docs=waiting_quotations url_name="billing:quotation" domain="quote" empty="None waiting." %}
+      </ol>
+    {% else %}
+      {% include "core/_ui.html#empty" with message="Nothing due this week." %}
+    {% endif %}
   </c-section>
-  <c-section title="Active projects" count="{{ projects|length }}">
-    {% include "projects/partials/_project_list.html" with projects=projects %}
-  </c-section>
-  {% if drafts %}
-    <c-section title="Draft invoices" count="{{ drafts|length }}">
-      {% include "clients/partials/_document_list.html" with docs=drafts url_name="billing:invoice" empty="" %}
-    </c-section>
-  {% endif %}
-  {% if receipts is not None %}
-    <c-section title="Latest payments">
-      {% include "billing/partials/_receipt_table.html" with receipts=receipts %}
-    </c-section>
-    <c-section title="Latest expenses">
-      {% include "finance/partials/_expense_table.html" with expenses=expenses hide_project=True %}
-    </c-section>
-  {% endif %}
 </div>
 {% endblock %}

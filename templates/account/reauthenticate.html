@@ -1,10 +1,8 @@
 {% load i18n %}
 
-<c-layout.base>
-    <div class="grid place-content-center h-screen">
-        <c-ui.card class="w-8/10 sm:min-w-md grid">
+<c-layout.signin>
             <h2>{% trans "Confirm Access" %}</h2>
-            <p class="text-slate-600">{% trans "Please re-enter your password to continue." %}</p>
+            <p class="text-muted">{% trans "Please re-enter your password to continue." %}</p>
 
             <form method="post" action="{% url 'account_reauthenticate' %}" class="grid gap-4">
                 {% csrf_token %}
@@ -23,8 +21,8 @@
             </form>
 
             {% if reauthentication_alternatives %}
-            <div class="mt-4 border-t border-slate-200 pt-4 grid gap-2">
-                <p class="text-sm text-slate-600">{% trans "Or use another method:" %}</p>
+            <div class="mt-4 border-t border-rule pt-4 grid gap-2">
+                <p class="text-sm text-muted">{% trans "Or use another method:" %}</p>
                 {% for alt in reauthentication_alternatives %}
                     <a href="{{ alt.url }}">
                         <c-ui.button variant="text">{{ alt.description }}</c-ui.button>
@@ -32,6 +30,5 @@
                 {% endfor %}
             </div>
             {% endif %}
-        </c-ui.card>
-    </div>
-</c-layout.base>
+        
+</c-layout.signin>

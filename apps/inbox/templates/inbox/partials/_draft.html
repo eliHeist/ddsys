@@ -2,7 +2,7 @@
 <div id="draft-box"{% if oob %} hx-swap-oob="true"{% endif %}>
   {% if draft %}
     <c-section title="Claude's draft" :padded="True">
-      <p class="mb-2 text-xs text-amber-700 dark:text-amber-300">Waiting for you: {{ draft.ai_reason|default:"check it before it goes" }}</p>
+      <p class="mb-2 text-xs text-warning ">Waiting for you: {{ draft.ai_reason|default:"check it before it goes" }}</p>
       <form hx-post="{% url 'inbox:reply' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" class="grid gap-2">
         {% csrf_token %}<input type="hidden" name="draft" value="{{ draft.pk }}">
         <c-ui.textarea name="body" height="sm">{{ draft.body }}</c-ui.textarea>

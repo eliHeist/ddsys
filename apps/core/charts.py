@@ -5,7 +5,7 @@ dark mode each get their own validated steps. Templates: cotton/chart/stacked.ht
 from decimal import Decimal
 from math import floor, log10
 
-WIDTH, HEIGHT = 720, 240
+WIDTH, HEIGHT = 1100, 300  # drawn near 1:1 on a desktop page, so 11px labels stay 11px
 LEFT, RIGHT, TOP, BOTTOM = 48, 8, 12, 28
 BAR_MAX, GAP, RADIUS = 24, 2, 4
 
