@@ -1,19 +1,23 @@
+import mimetypes
+import secrets
 from pathlib import Path
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404
+from django.core import signing
+from django.core.files.storage import default_storage
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import aget_object_or_404
 from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
-from apps.core import integrations, services
+from apps.core import integrations, services, sharing
 from apps.core.forms import CompanySettingsForm, StaffCreateForm, StaffEditForm
 from apps.core.http import (arender, avalidate, error_response, form_errors, form_page, hx_redirect, redirect_with_message,
                             service_errors, staff_required)
-from apps.core.models import CompanySettings, StaffProfile
+from apps.core.models import CompanySettings, ConnectedAccount, StaffProfile
 
 ADMIN = (StaffProfile.Role.ADMIN,)
 
@@ -91,7 +95,8 @@ async def integration_detail(request, slug):
     webhook_url = request.build_absolute_uri(reverse(item.webhook)) if item.webhook else ""
     if webhook_url.startswith("http://") and not settings.DEBUG:
         webhook_url = "https://" + webhook_url.removeprefix("http://")
-    fill = {"{webhook_url}": webhook_url, "{jobs_url}": reverse("core:jobs"),
+    fill = {"{webhook_url}": webhook_url, "{jobs_url}": reverse("core:jobs"), "{site_url}": settings.SITE_URL,
+            "{oauth_redirect}": _oauth_redirect(item.slug),
             "{env_file}": str(Path(settings.BASE_DIR) / "dakdot" / ".env")}
 
     def filled(html):
@@ -100,8 +105,9 @@ async def integration_detail(request, slug):
         return mark_safe(html)
 
     return await arender(request, "core/integration_detail.html", {
-        "item": item, "label": integrations.STATUS_LABELS[item.status], "webhook_url": webhook_url,
-        "testable": item.test is not None,
+        "item": item, "label": integrations.STATUS_LABELS[await sync_to_async(lambda: item.status)()],
+        "webhook_url": webhook_url,
+        "testable": item.test is not None, "account": await sync_to_async(lambda: item.account)(),
         "steps": [(title, filled(body)) for title, body in item.steps], "env_help": filled(integrations.ENV_HELP),
         "env_block": "\n".join(f"{s.name}={s.example if s.example and not s.is_set else ''}" for s in item.settings)})
 
@@ -113,7 +119,7 @@ async def integration_test(request, slug):
     if item is None or item.test is None:
         raise Http404
     try:
-        message, ok = await sync_to_async(item.test, thread_sensitive=False)(), True
+        message, ok = await sync_to_async(item.test)(), True  # reads the database too
     except ValidationError as error:
         message, ok = error.messages[0], False
     return await arender(request, "core/partials/integration_test.html", {"message": message, "ok": ok})
@@ -124,3 +130,83 @@ async def jobs(request):
     return await arender(request, "core/jobs.html", {
         "jobs": await sync_to_async(integrations.jobs_status)(), "base_dir": settings.BASE_DIR,
         "local_cache": "locmem" in settings.CACHES["default"]["BACKEND"].lower()})
+
+
+# --- Connecting an account with its sign-in (OAuth): Instagram ---
+
+OAUTH_SALT = "dakdot.oauth-state"
+
+
+def _oauth_redirect(slug):
+    return settings.SITE_URL + reverse("core:integration-callback", args=[slug])
+
+
+@staff_required(*ADMIN)
+async def integration_connect(request, slug):
+    """Send the admin to sign in to the account; it comes back to integration_callback."""
+    from apps.inbox.channels import instagram
+
+    if slug != "instagram":
+        raise Http404
+    if not instagram.app_configured():
+        return redirect_with_message(request, reverse("core:integration", args=[slug]),
+                                     "Set INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET first.", "error")
+    state = signing.dumps({"user": str(request.actor.pk), "nonce": secrets.token_urlsafe(16)}, salt=OAUTH_SALT)
+    await request.session.aset("oauth_state", state)
+    return HttpResponseRedirect(instagram.authorize_url(_oauth_redirect(slug), state))
+
+
+@staff_required(*ADMIN)
+async def integration_callback(request, slug):
+    from apps.inbox.channels import instagram
+
+    if slug != "instagram":
+        raise Http404
+    back = reverse("core:integration", args=[slug])
+    state = request.GET.get("state", "")
+    if not state or state != await request.session.aget("oauth_state"):
+        return redirect_with_message(request, back, "That sign-in link is old or not ours. Press Connect again.", "error")
+    await request.session.apop("oauth_state", None)
+    if request.GET.get("error") or not request.GET.get("code"):
+        reason = request.GET.get("error_description") or request.GET.get("error_reason") or "it was cancelled"
+        return redirect_with_message(request, back, f"Instagram was not connected: {reason}.", "error")
+    code = request.GET["code"].removesuffix("#_")  # Instagram appends #_ to the code (confirm)
+    try:
+        account = await sync_to_async(instagram.connect)(code, _oauth_redirect(slug), request.actor)
+    except ValidationError as error:
+        return redirect_with_message(request, back, error.messages[0], "error")
+    return redirect_with_message(request, back, f"Connected @{account.username or account.account_id}.")
+
+
+@staff_required(*ADMIN)
+@require_POST
+async def integration_disconnect(request, slug):
+    await ConnectedAccount.objects.filter(provider=slug).adelete()
+    return redirect_with_message(request, reverse("core:integration", args=[slug]),
+                                 "Disconnected. Dakdot no longer has access.")
+
+
+async def shared_file(request, token):
+    """A file Dakdot chose to share, through a signed link that expires (apps/core/sharing.py). No sign-in: the
+    signature is the permission. Used by Instagram to fetch PDFs and post pictures."""
+    payload = sharing.load(token)
+    if payload is None:
+        raise Http404
+    if "doc" in payload:
+        from apps.inbox.channels import document_pdf
+        from apps.billing.models import Invoice, Quotation, Receipt
+
+        kind, pk = payload["doc"]
+        model = {"invoice": Invoice, "quotation": Quotation, "receipt": Receipt}.get(kind)
+        document = await model.objects.filter(pk=pk).afirst() if model else None
+        if document is None:
+            raise Http404
+        filename, data = await sync_to_async(document_pdf)(document)
+        response = HttpResponse(data, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{filename}"'
+        return response
+    name = payload.get("file", "")
+    if not name or not await sync_to_async(default_storage.exists)(name):
+        raise Http404
+    handle = await sync_to_async(default_storage.open)(name, "rb")
+    return FileResponse(handle, content_type=mimetypes.guess_type(name)[0] or "application/octet-stream")

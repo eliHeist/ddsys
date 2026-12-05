@@ -20,7 +20,8 @@ from apps.core.async_utils import service
 from apps.core.permissions import EVERYONE, require_role
 
 from . import context as ctx_module
-from . import whatsapp
+from . import channels
+from .channels import instagram, whatsapp
 from .ai.replier import get_replier
 from .models import Conversation, Message
 from .phones import find_client
@@ -55,20 +56,32 @@ def _drop_ai_drafts(conversation):
 @service
 @transaction.atomic
 def receive(payload):
-    """Store a webhook's messages and status updates. A message WhatsApp sends twice is stored once.
-    Returns {"conversations": [ids to draft a reply for], "media": [message ids to download]}."""
-    incoming, statuses = whatsapp.parse(payload)
-    conversations, media = [], []
+    """Store a webhook's messages and status updates, for whichever channel it came from. A message sent twice is
+    stored once. Returns {"conversations": [ids to draft a reply for], "media": [message ids to download],
+    "profiles": [conversation ids whose name to look up]}."""
+    channel = channels.for_payload(payload)
+    if channel is None:
+        return {"conversations": [], "media": [], "profiles": []}
+    incoming, statuses = channel.parse(payload)
+    conversations, media, profiles = [], [], []
     for m in incoming:
+        if m.get("deleted"):
+            _mark_deleted(m["id"])
+            continue
         if Message.objects.filter(external_id=m["id"]).exists():
             continue
         conv, created = Conversation.objects.select_for_update().get_or_create(
-            channel="whatsapp", external_id=m["wa_id"], defaults={"profile_name": m["name"]})
-        if created or conv.client_id is None:
-            conv.client = find_client(m["wa_id"])
+            channel=channel.NAME, external_id=m["contact"], defaults={"profile_name": m["name"]})
+        if channel is whatsapp and (created or conv.client_id is None):
+            conv.client = find_client(m["contact"])
         if m["name"]:
             conv.profile_name = m["name"]
+        if not conv.profile_name and conv.pk not in profiles:
+            profiles.append(conv.pk)
         when = _when(m["timestamp"])
+        if m["direction"] == "out":
+            _store_echo(channel, conv, m, when)
+            continue
         message = Message.objects.create(
             conversation=conv, direction=Message.Direction.IN, external_id=m["id"], kind=m["kind"], body=m["body"],
             media_id=m["media_id"], media_name=m["media_name"], status=Message.Status.RECEIVED, sent_at=when)
@@ -90,16 +103,62 @@ def receive(payload):
         elif STATUS_RANK.get(s["status"], 0) > STATUS_RANK.get(message.status, 0):
             message.status = s["status"]
         message.save(update_fields=["status", "error", "updated_at"])
-    return {"conversations": conversations, "media": media}
+    return {"conversations": conversations, "media": media, "profiles": profiles}
+
+
+def _store_echo(channel, conv, m, when):
+    """A message the account sent itself, outside Dakdot (e.g. typed in the Instagram app): kept so the chat is
+    whole, and it counts as a person taking over. Our own sends also echo back: those are already stored, or were
+    just sent (remembered by the channel) and are skipped."""
+    if getattr(channel, "was_sent_by_us", lambda mid: False)(m["id"]):
+        return
+    Message.objects.create(
+        conversation=conv, direction=Message.Direction.OUT, external_id=m["id"], kind=m["kind"], body=m["body"],
+        media_id=m["media_id"], status=Message.Status.SENT, sent_at=when, from_app=True)
+    _drop_ai_drafts(conv)
+    conv.last_message_at = max(filter(None, [conv.last_message_at, when]))
+    conv.ai_paused_until = max(filter(None, [conv.ai_paused_until, timezone.now() + TAKEOVER]))
+    if conv.status in Conversation.ATTENTION:
+        conv.status = Conversation.Status.ANSWERED
+    conv.save()
+
+
+def _mark_deleted(external_id):
+    """They unsent a message: keep the row, drop what it said."""
+    Message.objects.filter(external_id=external_id).update(
+        body="[They deleted this message]", kind=Message.Kind.OTHER, media_id="", updated_at=timezone.now())
+
+
+@service
+def fetch_profile(conversation_id):
+    """Look up a name for a chat whose webhook gave none (Instagram gives only an id), and link the client whose
+    Instagram username it is."""
+    conv = Conversation.objects.get(pk=conversation_id)
+    if conv.profile_name:
+        return conv
+    name = channels.get(conv.channel).profile(conv.external_id)
+    if name:
+        conv.profile_name = name
+        if conv.client_id is None and conv.channel == instagram.NAME:
+            conv.client = client_for_instagram(name)
+        conv.save(update_fields=["profile_name", "client", "updated_at"])
+    return conv
+
+
+def client_for_instagram(username):
+    """The one active client whose Instagram username this is."""
+    username = username.lstrip("@").lower()
+    found = list(Client.objects.filter(is_active=True, instagram__iexact=username)[:2])
+    return found[0] if len(found) == 1 else None
 
 
 @service
 def download_media(message_id):
-    """Fetch an incoming picture, document or voice note from WhatsApp into our storage."""
-    message = Message.objects.get(pk=message_id)
+    """Fetch an incoming picture, document or voice note from its channel into our storage."""
+    message = Message.objects.select_related("conversation").get(pk=message_id)
     if message.media or not message.media_id:
         return message
-    data, mime = whatsapp.download(message.media_id)
+    data, mime = channels.get(message.conversation.channel).download(message.media_id)
     name = message.media_name or f"{message.kind}-{message.pk}{mimetypes.guess_extension(mime.split(';')[0]) or ''}"
     message.media.save(name, ContentFile(data), save=False)
     message.save(update_fields=["media", "updated_at"])
@@ -244,14 +303,6 @@ def _auto_send(message):
 
 # --- Sending ---
 
-def _pdf(document):
-    from apps.documents.views import BUILDERS
-
-    kind = {Invoice: "invoice", Quotation: "quotation", Receipt: "receipt"}[type(document)]
-    name, data = BUILDERS[kind](document.pk)
-    return f"{name}.pdf", data
-
-
 @service
 def send(message, by):
     """Send an outgoing message (a draft, or a failed one again). `by` None = sent automatically.
@@ -260,9 +311,10 @@ def send(message, by):
     message.refresh_from_db()
     if message.status not in (Message.Status.DRAFT, Message.Status.FAILED):
         raise ValidationError("This message has already been sent.")
-    if message.kind != Message.Kind.TEMPLATE and not conv.window_open:
-        raise ValidationError("It is more than 24 hours since their last message, so WhatsApp only allows an "
-                              "approved template. Choose one below.")
+    channel = channels.get(conv.channel)
+    human = by is not None
+    if message.kind != Message.Kind.TEMPLATE and not channel.can_reply(conv, human=human):
+        raise ValidationError(_closed_message(channel))
     if not message.body.strip() and not message.document:
         raise ValidationError("Write a message first.")
     claimed = Message.objects.filter(pk=message.pk, status__in=(Message.Status.DRAFT, Message.Status.FAILED)) \
@@ -271,16 +323,14 @@ def send(message, by):
         raise ValidationError("This message is already being sent.")
     try:
         if message.document:
-            filename, data = _pdf(message.document)
-            if not message.media_name:
-                message.media_name = filename
-            wamid = whatsapp.send_document(conv.external_id, data, filename, caption=message.body.strip())
+            wamid, filename = channel.send_document(conv, message.document, message.body.strip(), human=human)
+            message.media_name = message.media_name or filename
             message.kind = Message.Kind.DOCUMENT
         elif message.kind == Message.Kind.TEMPLATE:
-            wamid = whatsapp.send_template(conv.external_id, message.template_name, message.template_language,
+            wamid = whatsapp.send_template(conv, message.template_name, message.template_language,
                                            message.template_params)
         else:
-            wamid = whatsapp.send_text(conv.external_id, message.body.strip())
+            wamid = channel.send_text(conv, message.body.strip(), human=human)
     except ValidationError as error:
         Message.objects.filter(pk=message.pk).update(status=Message.Status.FAILED, error=error.messages[0][:255])
         raise
@@ -294,6 +344,15 @@ def send(message, by):
         conv.ai_paused_until = max(filter(None, [conv.ai_paused_until, now + TAKEOVER]))
     conv.save(update_fields=["status", "last_message_at", "ai_paused_until", "updated_at"])
     return message
+
+
+def _closed_message(channel):
+    if channel.HAS_TEMPLATES:
+        return ("It is more than 24 hours since their last message, so WhatsApp only allows an approved template. "
+                "Choose one below.")
+    return ("It is more than 24 hours since their last message: Instagram allows no message until they write again"
+            + ("." if settings.INSTAGRAM_HUMAN_AGENT else " (people could reply up to 7 days with Meta's human agent "
+               "approval, see Integrations › Instagram)."))
 
 
 def _document_for(conversation, ref):
@@ -338,6 +397,8 @@ def reply(conversation, by, *, body, draft_id=None, document=""):
 def send_template(conversation, by, *, name, params):
     """An approved template: the only thing WhatsApp allows after the 24-hour window."""
     require_role(by, *EVERYONE)
+    if conversation.channel != whatsapp.NAME:
+        raise ValidationError("Templates are only for WhatsApp.")
     template = next((t for t in whatsapp.templates() if t["name"] == name), None)
     if template is None:
         raise ValidationError("Choose an approved template.")
@@ -370,9 +431,13 @@ def discard_draft(message, by):
 @service
 @transaction.atomic
 def link_client(conversation, by, client):
+    """Link a chat to a client. On Instagram the client also gets the username, so later chats link themselves."""
     require_role(by, *EVERYONE)
     conversation.client = client
     conversation.save(update_fields=["client", "updated_at"])
+    if conversation.channel == instagram.NAME and conversation.profile_name and not client.instagram:
+        client.instagram = conversation.profile_name.lstrip("@").lower()
+        client.save(update_fields=["instagram", "updated_at"])
     return conversation
 
 
@@ -386,8 +451,10 @@ def create_client(conversation, by, *, name):
         raise ValidationError("Give the client's name.")
     if Client.objects.filter(name__iexact=name).exists():
         raise ValidationError(f"There is already a client called {name}: link that one instead.")
-    conversation.client = Client.objects.create(name=name, phone=f"+{conversation.external_id}",
-                                                contact_person=conversation.profile_name if conversation.profile_name != name else "")
+    contact = {"instagram": conversation.profile_name.lstrip("@").lower()} if conversation.channel == instagram.NAME \
+        else {"phone": f"+{conversation.external_id}",
+              "contact_person": conversation.profile_name if conversation.profile_name != name else ""}
+    conversation.client = Client.objects.create(name=name, **contact)
     conversation.save(update_fields=["client", "updated_at"])
     return conversation
 
@@ -446,6 +513,16 @@ def process_pending(*, replier=None, now=None, budget=BUDGET, media=None):
         except Exception:  # noqa: BLE001 - one bad file must not stop the rest
             log.exception("inbox: media %s", pk)
             done["errors"] += 1
+    for pk in Conversation.objects.filter(profile_name="", channel=instagram.NAME).values_list("pk", flat=True)[:10]:
+        if time.monotonic() > deadline:
+            break
+        try:
+            fetch_profile.sync(pk)
+        except Exception:  # noqa: BLE001
+            log.exception("inbox: profile for conversation %s", pk)
+            done["errors"] += 1
+    if instagram.app_configured():
+        instagram.refresh_if_due()
     done["stuck"] = Message.objects.filter(status=Message.Status.SENDING, updated_at__lt=now - STUCK).update(
         status=Message.Status.FAILED, error="Not confirmed by WhatsApp: check the chat before sending it again.")
     replier = replier or get_replier()

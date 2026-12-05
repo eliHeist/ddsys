@@ -44,6 +44,7 @@ class Message(TimeStampedModel):
     sent_at = models.DateTimeField(null=True, blank=True, help_text="When it was received or sent")
     sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                 related_name="+", help_text="Empty on an outgoing message: sent automatically")
+    from_app = models.BooleanField(default=False, help_text="Sent from the phone app, outside Dakdot (an echo)")
     # An approved template (the only thing allowed after the 24-hour window)
     template_name = models.CharField(max_length=120, blank=True)
     template_language = models.CharField(max_length=15, blank=True)
@@ -82,4 +83,4 @@ class Message(TimeStampedModel):
 
     @property
     def by_ai(self):
-        return self.direction == self.Direction.OUT and self.sent_by_id is None
+        return self.direction == self.Direction.OUT and self.sent_by_id is None and not self.from_app

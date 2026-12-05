@@ -50,6 +50,15 @@ class Integration:
     webhook: str = ""  # URL name Meta/X call
     test: object = None  # callable -> message; raises ValidationError. Templates get `testable`, never this
     after: str = ""  # html shown under the steps
+    connect: str = ""  # a ConnectedAccount provider: the account is connected with a sign-in button, not a setting
+
+    @property
+    def account(self):
+        if not self.connect:
+            return None
+        from apps.core.models import ConnectedAccount
+
+        return ConnectedAccount.objects.filter(provider=self.connect).first()
 
     @property
     def missing(self):
@@ -59,7 +68,9 @@ class Integration:
     def status(self):
         if self.planned:
             return "planned"
-        return "ready" if not self.missing else ("partial" if any(s.is_set for s in self.settings if s.required) else "off")
+        if self.missing:
+            return "partial" if any(s.is_set for s in self.settings if s.required) else "off"
+        return "ready" if not self.connect or self.account else "partial"
 
 
 STATUS_LABELS = {"ready": "Set up", "partial": "Half set up", "off": "Not set up", "planned": "Coming later"}
@@ -89,7 +100,7 @@ def test_claude():
 
 
 def test_whatsapp():
-    from apps.inbox import whatsapp
+    from apps.inbox.channels import whatsapp
 
     info = whatsapp._call("GET", settings.WHATSAPP_PHONE_NUMBER_ID,
                           params={"fields": "display_phone_number,verified_name,quality_rating"}).json()
@@ -100,6 +111,21 @@ def test_whatsapp():
     message += f" {len(templates)} approved template(s)."
     if not settings.META_APP_SECRET:
         message += " Messages will not arrive until META_APP_SECRET is set (it checks the webhook)."
+    return message
+
+
+def test_instagram():
+    from apps.inbox.channels import instagram
+
+    if not instagram.app_configured():
+        raise ValidationError("INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET are needed first.")
+    info = instagram.me()
+    acct = instagram.account()
+    message = f"Connected to @{info.get('username', '?')} ({info.get('account_type', 'account').lower()})."
+    if acct and acct.days_left is not None:
+        message += f" The sign-in renews itself; it would expire in {acct.days_left} days."
+    if acct and acct.last_error:
+        message += f" Last problem: {acct.last_error}"
     return message
 
 
@@ -236,28 +262,60 @@ WHATSAPP = Integration(
 )
 
 INSTAGRAM = Integration(
-    slug="instagram", name="Instagram", icon="camera", planned=True,
-    summary="Instagram DMs in the Inbox and scheduled posts. Not built yet: these steps get the account ready.",
-    used_for="Later: Instagram DMs beside WhatsApp, and posting from the social media planner.",
+    slug="instagram", name="Instagram", icon="camera",
+    summary="Instagram DMs in the Inbox, with Claude's drafts. Posting comes next.",
+    used_for="The Inbox: Instagram direct messages beside WhatsApp, with the same drafts and automatic-reply rules.",
+    webhook="inbox:webhook-meta", connect="instagram",
     settings=[
-        Setting("FACEBOOK_PAGE_ID", "The Facebook Page linked to the Instagram account (Page › About › Page ID)."),
-        Setting("INSTAGRAM_ACCOUNT_ID", "The Instagram professional account's ID (shown in the Meta app once linked)."),
-        Setting("INSTAGRAM_ACCESS_TOKEN", "A System User token with the Instagram permissions; can be the WhatsApp one.",
-                secret=True),
+        Setting("INSTAGRAM_APP_ID", "Meta app › Instagram › API setup with Instagram login › Instagram app ID "
+                                    "(not the Meta App ID)."),
+        Setting("INSTAGRAM_APP_SECRET", "The Instagram app secret on the same page. Also checks that messages really "
+                                        "come from Instagram.", secret=True),
+        Setting("SITE_URL", "Dakdot's public https address, e.g. https://dakdot.up.railway.app. Instagram returns "
+                            "here after signing in, and fetches PDFs from it.", example="https://dakdot.up.railway.app"),
+        Setting("META_WEBHOOK_VERIFY_TOKEN", "The same made-up text as for WhatsApp (one webhook for both).", secret=True),
+        Setting("INSTAGRAM_HUMAN_AGENT", "False. True only once Meta approved the human agent feature: then people "
+                                         "(not Claude) may reply up to 7 days after a message.", required=False,
+                example="False"),
     ],
     steps=[
-        ("Make the Instagram account a Business account",
+        ("A professional Instagram account",
          """In the Instagram app: <em>Settings › Account type and tools › Switch to professional account ›
-         Business</em>."""),
-        ("Link it to Dakdot's Facebook Page",
-         """In the Page's settings (<em>Linked accounts › Instagram</em>) connect the account. Both must belong to the
-         same Meta business portfolio as the WhatsApp app."""),
-        ("Add Instagram to the same Meta app",
-         """In the developer app, add the Instagram product. When the feature is built, the system user gets the
-         permissions <code>instagram_basic</code>, <code>instagram_content_publish</code>,
-         <code>instagram_manage_messages</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>,
-         which need Meta's app review."""),
+         Business</em>. Then <em>Settings › Messages and story replies › Message controls › Connected tools</em>:
+         turn on <strong>Allow access to messages</strong>, or Dakdot can't read them."""),
+        ("Add Instagram to the Meta app",
+         """In the same developer app as WhatsApp (<a class="link" href="https://developers.facebook.com/apps"
+         target="_blank" rel="noopener">developers.facebook.com › My Apps</a>), add the <em>Instagram</em> product and
+         choose <em>API setup with Instagram login</em>. Copy the <strong>Instagram app ID</strong> →
+         <code>INSTAGRAM_APP_ID</code> and <strong>Instagram app secret</strong> → <code>INSTAGRAM_APP_SECRET</code>
+         (they differ from the Meta App ID and secret)."""),
+        ("Allow Dakdot's sign-in return address",
+         """On the same page, under <em>Set up Instagram business login › Business login settings</em>, add this
+         <strong>OAuth redirect URI</strong>: <code>{oauth_redirect}</code>. It is made from <code>SITE_URL</code>
+         (now <code>{site_url}</code>): if that is not Dakdot's public https address, fix <code>SITE_URL</code>,
+         restart Dakdot and come back for the right URI."""),
+        ("Point the webhook at Dakdot",
+         """Under <em>Configure webhooks</em>: Callback URL <code>{webhook_url}</code> and the same verify token as
+         WhatsApp (<code>META_WEBHOOK_VERIFY_TOKEN</code>). <em>Verify and save</em>, then subscribe to the
+         <strong>messages</strong> field."""),
+        ("Connect the account",
+         """Press <strong>Connect Instagram</strong> on this page and sign in as Dakdot's Instagram account, allowing
+         messages and content publishing. Dakdot keeps the sign-in (encrypted) and renews it before it expires every
+         60 days; this page warns if renewing fails."""),
+        ("Test, then go live",
+         """<em>Test connection</em> should show the account. While the Meta app is in development mode only people
+         with a role on the app can message it; switch the app to <em>Live</em> (it needs a privacy policy URL, and
+         Meta may ask for App Review of the messaging permission) so everyone's messages arrive. Then DM the account
+         from another Instagram: it appears in the Inbox with Claude's draft."""),
+        ("Optional: replying after 24 hours",
+         """Instagram allows replies only within 24 hours of their last message. Meta can approve Dakdot for the
+         <em>human agent</em> feature (App Review); then set <code>INSTAGRAM_HUMAN_AGENT=True</code> and people (not
+         Claude) may answer up to 7 days later."""),
     ],
+    test=test_instagram,
+    after="""<p class="text-xs text-muted">These Instagram steps were written from memory of Meta's setup; Meta renames
+    menus often. If a step doesn't match what you see, follow Meta's wording, and tell the developer so this guide
+    can be corrected.</p>""",
 )
 
 X = Integration(
