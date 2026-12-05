@@ -15,6 +15,7 @@ uv sync
 copy dakdot\.envtemp dakdot\.env            # then set SECRET_KEY (cp on macOS/Linux)
 uv run python manage.py migrate
 uv run python manage.py seed_basics         # company settings, Stanbic / MTN MoMo / Cash accounts, expense categories
+uv run python manage.py seed_demo           # DEBUG only: a year of demo data (2 products, clients, projects, money); sign-ins in the command
 uv run python manage.py createsuperuser
 uv run uvicorn dakdot.asgi:application --reload --port 8000
 

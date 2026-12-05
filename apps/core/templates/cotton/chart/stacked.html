@@ -1,0 +1,47 @@
+{% load ui %}
+<c-vars :chart="None" title="" unit="UGX" />
+{% comment %}
+Stacked columns from apps.core.charts.stacked(): legend above, hover a column for its breakdown, and the same
+numbers as a table under "Show as a table" (colour is never the only way to read it).
+    <c-chart.stacked :chart="income_chart" title="Income by service, last 12 months" />
+{% endcomment %}
+<figure class="grid gap-3" x-data="{ tip: null }">
+  {% if title %}<figcaption class="sr-only">{{ title }}</figcaption>{% endif %}
+  <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
+    {% for s in chart.series %}<li class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px]" style="background: var(--color-service-{{ s.key }})"></span>{{ s.name }}</li>{% endfor %}
+  </ul>
+  <div class="relative">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" class="h-auto w-full overflow-visible" role="img" aria-label="{{ title }}" @mouseleave="tip = null">
+      {% for t in chart.ticks %}
+        <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y|floatformat:1 }}" y2="{{ t.y|floatformat:1 }}" stroke="var(--color-rule)" stroke-width="1" />
+        <text x="{{ chart.left|add:-8 }}" y="{{ t.y|floatformat:1 }}" dy="0.32em" text-anchor="end" class="fill-[var(--color-muted)] text-[11px] tabular-nums">{{ t.label }}</text>
+      {% endfor %}
+      {% for c in chart.columns %}
+        <g>
+          {% for seg in c.segments %}<path d="{{ seg.path }}" style="fill: var(--color-service-{{ seg.key }})" />{% endfor %}
+          <text x="{{ c.x|floatformat:1 }}" y="{{ chart.label_y }}" text-anchor="middle" class="fill-[var(--color-muted)] text-[11px]">{{ c.label }}</text>
+          {# hit target: the whole slot, bigger than the mark #}
+          <rect x="{{ c.hit_x|floatformat:1 }}" y="0" width="{{ c.hit_w|floatformat:1 }}" height="{{ chart.baseline }}" fill="transparent"
+                @mouseenter="tip = { i: {{ forloop.counter0 }}, x: {{ c.x|floatformat:1 }} / {{ chart.width }} * 100 }" />
+        </g>
+      {% endfor %}
+      <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ chart.baseline }}" y2="{{ chart.baseline }}" stroke="var(--color-rule-strong)" stroke-width="1" />
+    </svg>
+    {% for c in chart.columns %}
+      <div x-show="tip && tip.i === {{ forloop.counter0 }}" x-cloak :style="tip && `left: ${tip.x}%`"
+           class="pointer-events-none absolute top-0 z-10 min-w-44 -translate-x-1/2 -translate-y-2 rounded-box border border-rule bg-surface p-3 text-xs shadow-[var(--shadow-float)]">
+        <p class="mb-1.5 font-semibold text-fg">{{ c.label }} · {{ unit }} {{ c.total|floatformat:"0g" }}</p>
+        {% for r in c.rows %}<p class="flex items-center gap-2 text-muted"><span class="size-2 rounded-full" style="background: var(--color-service-{{ r.key }})"></span>{{ r.name }}<span class="ml-auto tabular-nums text-fg">{{ r.value|floatformat:"0g" }}</span></p>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <details class="text-xs">
+    <summary class="cursor-pointer text-muted hover:text-fg">Show as a table</summary>
+    <div class="mt-2 overflow-x-auto">
+      <table class="w-full text-left tabular-nums">
+        <thead><tr class="border-b border-rule text-muted"><th class="py-1.5 pr-3 font-medium"></th>{% for s in chart.series %}<th class="px-2 py-1.5 text-right font-medium">{{ s.name }}</th>{% endfor %}<th class="py-1.5 pl-2 text-right font-medium">Total</th></tr></thead>
+        <tbody>{% for c in chart.columns %}<tr class="border-b border-rule last:border-0"><td class="py-1.5 pr-3 text-muted">{{ c.label }}</td>{% for r in c.rows %}<td class="px-2 py-1.5 text-right">{{ r.value|floatformat:"0g" }}</td>{% endfor %}<td class="py-1.5 pl-2 text-right font-medium">{{ c.total|floatformat:"0g" }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+</figure>

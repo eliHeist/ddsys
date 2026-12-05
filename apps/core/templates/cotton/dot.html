@@ -1,0 +1,14 @@
+<c-vars variant="" count="" label="" class="" />
+{% comment %}
+The Dot, Dakdot's mark, as the system's marker:
+    <c-dot />                       a small solid dot in the text colour (the current menu item)
+    <c-dot variant="attention" count="3" label="3 chats waiting" />   needs a person: a filled pill with a count
+    <c-dot variant="loading" />     breathes while a request runs; put class="htmx-indicator" on it for htmx
+{% endcomment %}
+{% if variant == "attention" %}
+<span {{ attrs }} class="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-fg px-1 text-[11px] font-semibold leading-none text-[var(--color-bg)] tabular-nums {{ class }}"{% if label %} aria-label="{{ label }}"{% endif %}>{{ count }}</span>
+{% elif variant == "loading" %}
+<span {{ attrs }} class="items-center {{ class }}" role="status" aria-label="{{ label|default:'Working' }}"><span class="dot-loading block size-2 rounded-full bg-current"></span></span>
+{% else %}
+<span {{ attrs }} class="inline-block size-1.5 shrink-0 rounded-full bg-current {{ class }}" aria-hidden="true"></span>
+{% endif %}

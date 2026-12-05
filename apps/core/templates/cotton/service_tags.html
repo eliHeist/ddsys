@@ -1,0 +1,11 @@
+<c-vars :services="None" size="sm" class="" />
+{% comment %}
+A project's services, each a dot in its colour and its name (red development, yellow motion, blue brand design):
+    <c-service-tags :services="project.services.all" />
+Service colours are only ever used for services.
+{% endcomment %}
+{% if services %}
+<span {{ attrs }} class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 {% if size == 'sm' %}text-xs{% else %}text-sm{% endif %} text-muted {{ class }}">
+    {% for s in services %}<span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" style="background: var(--color-service-{{ s.code }})" aria-hidden="true"></span>{{ s.name }}</span>{% endfor %}
+</span>
+{% endif %}

@@ -210,3 +210,35 @@ async def shared_file(request, token):
         raise Http404
     handle = await sync_to_async(default_storage.open)(name, "rb")
     return FileResponse(handle, content_type=mimetypes.guess_type(name)[0] or "application/octet-stream")
+
+
+# --- The Design page: every token and component of the Dakdot look, light and dark ---
+
+@staff_required()
+async def design(request):
+    from types import SimpleNamespace
+
+    from apps.core import charts
+
+    services = [SimpleNamespace(code="dev", name="Development"), SimpleNamespace(code="brand", name="Brand design"),
+                SimpleNamespace(code="motion", name="Motion")]
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    sample = {"dev": [4.2, 3.1, 5.0, 6.4, 3.8, 7.2, 5.5, 6.1, 8.0, 6.6, 7.4, 9.1],
+              "brand": [1.2, 2.4, 1.8, 2.2, 3.0, 1.6, 2.8, 2.0, 2.5, 3.4, 2.1, 2.9],
+              "motion": [0.8, 0.0, 1.4, 0.6, 1.1, 0.9, 0.0, 1.8, 1.2, 0.7, 1.5, 2.2],
+              "none": [0.3, 0.5, 0.2, 0.4, 0.0, 0.6, 0.3, 0.2, 0.5, 0.1, 0.4, 0.3]}
+    names = {"dev": "Development", "brand": "Brand design", "motion": "Motion", "none": "Not tagged"}
+    series = [{"key": k, "name": names[k], "values": [int(v * 1_000_000) for v in sample[k]]} for k in sample]
+    statuses = [("draft", "Draft", ""), ("issued", "Issued", ""), ("issued", "Waiting", "quote"), ("partial", "Partly paid", ""),
+                ("paid", "Paid", ""), ("overdue", "Overdue", ""), ("void", "Void", ""), ("approved", "Approved", "post"),
+                ("failed", "Failed", "post")]
+    return await arender(request, "core/design.html", {
+        "services": services, "statuses": statuses,
+        "chart": charts.stacked(months, series),
+        "share": charts.share([{"key": s["key"], "name": s["name"], "value": sum(s["values"])} for s in series]),
+        "neutrals": ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"],
+        "surfaces": [("bg", "Page"), ("surface", "Surface"), ("raised", "Raised"), ("rule", "Rule"),
+                     ("rule-strong", "Strong rule"), ("muted", "Muted text"), ("fg", "Text")],
+        "status_tokens": [("success", "Success"), ("warning", "Warning"), ("danger", "Danger")],
+        "accounts": [("stanbic", "Stanbic"), ("momo", "MTN MoMo"), ("cash", "Cash")],
+    })

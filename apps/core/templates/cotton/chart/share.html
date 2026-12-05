@@ -1,0 +1,21 @@
+<c-vars :chart="None" title="" unit="UGX" />
+{% comment %}
+One whole split into parts (apps.core.charts.share()): a segmented bar with a 2px surface gap between parts,
+and a legend with each part's amount and share.
+{% endcomment %}
+<figure class="grid gap-3">
+  {% if title %}<figcaption class="sr-only">{{ title }}</figcaption>{% endif %}
+  {% if chart.total %}
+    <div class="flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label="{{ title }}">
+      {% for p in chart.parts %}<span class="h-full" style="width: {{ p.percent|floatformat:2 }}%; background: var(--color-service-{{ p.key }})" title="{{ p.name }}: {{ p.percent|floatformat:0 }}%"></span>{% endfor %}
+    </div>
+  {% else %}
+    <div class="h-3 w-full rounded-full bg-raised"></div>
+  {% endif %}
+  <ul class="grid gap-1.5 text-sm">
+    {% for p in chart.all %}
+      <li class="flex items-center gap-2"><span class="size-2.5 rounded-[3px]" style="background: var(--color-service-{{ p.key }})"></span><span class="text-fg">{{ p.name }}</span>
+        <span class="ml-auto tabular-nums text-muted">{{ unit }} {{ p.value|floatformat:"0g" }}</span><span class="w-12 text-right font-medium tabular-nums text-fg">{{ p.percent|floatformat:0 }}%</span></li>
+    {% endfor %}
+  </ul>
+</figure>

@@ -4,26 +4,23 @@
 /* Inter Tight, self-hosted (no Google request): bundled into static/dist by Vite. */
 @import "@fontsource-variable/inter-tight";
 
-/* Kit tokens + class list (generated, see theme.css), then the Dakdot brand on top. */
+/* Kit tokens + class list (generated, see theme.css), then the Dakdot design language on top. */
 @import "./cotton-ui.sources.css";
 @import "./theme.css";
 
+[x-cloak] {
+	display: none !important;
+}
+
+/* htmx loading: anything marked .htmx-indicator shows while its request runs (usually a <c-dot loading />). */
 .htmx-indicator {
 	display: none;
 }
-.htmx-request .htmx-indicator {
-	display: grid;
-}
+.htmx-request .htmx-indicator,
 .htmx-request.htmx-indicator {
-	display: grid;
+	display: inline-grid;
 }
 
-[x-cloak] {
-	display: none;
-}
-
-/* App-specific styles the kit has no component for. Everything else is a django-cotton-ui component
-   (<c-ui.*>) or an app component in apps/core/templates/cotton/ (<c-status>, <c-section>, <c-page-header>...). */
 @layer base {
 	/* the page colour: --color-bg is a kit token, not a Tailwind colour, so there is no bg-bg utility */
 	body {
@@ -35,32 +32,154 @@
 	h1, h2, h3 {
 		letter-spacing: -0.02em;
 	}
-}
-
-@layer components {
-	/* A link to a record inside text or a table row: reads as text, turns accent on hover. */
-	.link {
-		@apply font-medium text-fg underline-offset-4 decoration-accent/40 transition-colors hover:text-accent hover:underline;
+	::selection {
+		background: var(--color-fg);
+		color: var(--color-bg);
 	}
 }
 
-/* Sidebar (apps/core/templates/core/_nav.html): unlayered on purpose, so it beats the kit navlist's own
-   utility classes. Small caps group headings, accent-tinted current item. */
-.app-nav [data-navlist] button {
-	@apply px-3 pt-4 pb-1 text-[11px] font-semibold tracking-[0.08em] text-ink-400 uppercase;
+@layer components {
+	/* A link to a record inside text or a table row: reads as text, underlines on hover. */
+	.link {
+		@apply font-medium text-fg underline decoration-rule-strong underline-offset-4 transition-colors hover:decoration-fg;
+	}
+	/* Small uppercase label (eyebrows, rail group names). */
+	.eyebrow {
+		@apply text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
+	}
+	/* Soft fills for a status or service colour: bg-tint + text colour set by the caller via --tint. */
+	.tint {
+		background-color: color-mix(in oklab, var(--tint) 12%, transparent);
+		color: var(--tint);
+	}
+	.dark .tint {
+		background-color: color-mix(in oklab, var(--tint) 18%, transparent);
+	}
 }
-.app-nav [data-navlist] a {
-	@apply py-1.5 text-[13.5px] text-ink-600 dark:text-ink-400;
+
+/* Multi-line fields keep the box radius: a pill textarea reads as a search box. Unlayered to beat the kit. */
+textarea.rounded-control,
+select[multiple].rounded-control {
+	border-radius: var(--radius-box);
 }
-.app-nav [data-navlist] a svg {
-	@apply size-4 text-ink-400 transition-colors;
+
+/* The Dot (cotton/dot.html): Dakdot's mark. `loading` breathes while a request runs. */
+@keyframes dot-breathe {
+	0%, 100% { transform: scale(0.7); opacity: 0.45; }
+	50% { transform: scale(1); opacity: 1; }
 }
-.app-nav [data-navlist] a:hover svg {
-	@apply text-ink-600 dark:text-ink-300;
+.dot-loading {
+	animation: dot-breathe 1.1s var(--ease-brand) infinite;
 }
-.app-nav [data-navlist] a.is-current {
-	@apply bg-[var(--color-accent-soft)] font-semibold text-accent;
+
+/* The rail (cotton/rail.html): 4rem of icons, 15rem with labels. The width is a class on <html> so the first
+   paint is right (set in cotton/theme/head.html from localStorage). */
+.app-rail {
+	width: 4rem;
+	transition: width 220ms var(--ease-brand);
 }
-.app-nav [data-navlist] a.is-current svg {
-	@apply text-accent;
+html.rail-open .app-rail {
+	width: 15rem;
+}
+.app-rail .rail-label {
+	opacity: 0;
+	transition: opacity 150ms var(--ease-brand);
+	pointer-events: none;
+}
+html.rail-open .app-rail .rail-label {
+	opacity: 1;
+	pointer-events: auto;
+}
+/* in the mobile drawer the rail is always open */
+.app-rail.is-drawer {
+	width: 100%;
+}
+.app-rail.is-drawer .rail-label {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+/* Page content arrives with a short rise; nothing moves for people who asked for less motion. */
+@keyframes rise {
+	from { opacity: 0; transform: translateY(4px); }
+	to { opacity: 1; transform: none; }
+}
+.page-enter {
+	animation: rise 260ms var(--ease-brand);
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Rail pieces that show only closed / only open (the drawer counts as open). */
+html.rail-open .app-rail .rail-closed-only,
+.app-rail.is-drawer .rail-closed-only {
+	display: none;
+}
+html:not(.rail-open) .app-rail:not(.is-drawer) .rail-open-only {
+	display: none;
+}
+/* Closed rail: the label shows as a tooltip on hover or keyboard focus. */
+html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip] {
+	position: relative;
+}
+html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip]:hover::after,
+html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip]:focus-visible::after {
+	content: attr(data-tip);
+	position: absolute;
+	left: calc(100% + 0.75rem);
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 60;
+	white-space: nowrap;
+	border-radius: 9999px;
+	background: var(--color-fg);
+	color: var(--color-bg);
+	padding: 0.25rem 0.625rem;
+	font-size: 12px;
+	font-weight: 500;
+	pointer-events: none;
+}
+/* closed, the tooltips must be able to leave the rail */
+html:not(.rail-open) .app-rail:not(.is-drawer) .rail-scroll {
+	overflow: visible;
+}
+
+/* Kit surfaces on Dakdot's tokens (unlayered hooks, so the kit's markup stays as shipped): menus are 12px boxes
+   with pill items, dialogs sit on the surface colour with the floating shadow. */
+[role="menu"].rounded-control {
+	border-radius: var(--radius-box);
+	padding: 0.375rem;
+	background: var(--color-surface);
+	border-color: var(--color-rule);
+	box-shadow: var(--shadow-float);
+}
+[x-bind="dialog"] {
+	background: var(--color-surface);
+	color: var(--color-fg);
+	border-color: var(--color-rule);
+	box-shadow: var(--shadow-float);
+}
+
+/* Segmented control: filter tabs (All / Drafts / Issued...) as pills on a raised track. Links inside; the
+   chosen one has aria-current="page" (or "true"). */
+@layer components {
+	.segmented {
+		@apply inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-[1.25rem] bg-raised p-1;
+	}
+	.segmented > a,
+	.segmented > button {
+		@apply rounded-full px-3 py-1 text-[13px] text-muted transition-colors hover:text-fg focus-ring;
+	}
+	.segmented > [aria-current] {
+		@apply bg-surface font-medium text-fg ring-1 ring-rule;
+	}
+}
+/* closed, labels take no room (an invisible label would still widen the item's hover pill past the rail) */
+html:not(.rail-open) .app-rail:not(.is-drawer) .rail-label {
+	display: none;
 }

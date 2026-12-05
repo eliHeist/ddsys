@@ -3,11 +3,11 @@
 <div x-data="{ mode: window.theme.get() }" @theme-change.window="mode = $event.detail">
     <c-ui.dropdown align="end" min_width="13rem">
         <c-slot name="trigger">
-            <c-ui.button variant="ghost" size="icon" aria-label="Colour scheme">
-                <span x-show="mode === 'system'">{% icon "monitor" "size-5" %}</span>
-                <span x-show="mode === 'auto'" x-cloak>{% icon "clock" "size-5" %}</span>
-                <span x-show="mode === 'light'" x-cloak>{% icon "sun" "size-5" %}</span>
-                <span x-show="mode === 'dark'" x-cloak>{% icon "moon" "size-5" %}</span>
+            <c-ui.button variant="ghost" size="icon" class="text-muted hover:text-fg" aria-label="Colour scheme">
+                <span x-show="mode === 'system'">{% icon "monitor" "size-[18px]" %}</span>
+                <span x-show="mode === 'auto'" x-cloak>{% icon "clock" "size-[18px]" %}</span>
+                <span x-show="mode === 'light'" x-cloak>{% icon "sun" "size-[18px]" %}</span>
+                <span x-show="mode === 'dark'" x-cloak>{% icon "moon" "size-[18px]" %}</span>
             </c-ui.button>
         </c-slot>
         <div class="px-4 pt-2 pb-1 text-xs font-medium text-muted">Appearance</div>

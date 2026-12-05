@@ -1,6 +1,43 @@
 <script>
   window.CSRF = "{{ csrf_token }}";
   document.addEventListener('alpine:init', () => {
+    // The command palette (core/_palette.html): Ctrl K, "/" or the header button. Search results come from
+    // reports:search into #palette-results; actions (New..., Go to...) and recent pages are filtered here.
+    // Arrow keys move over every [data-palette-item], Enter opens it.
+    Alpine.data('palette', (actions) => ({
+      open: false, q: '', active: 0, actions, recent: [],
+      init() {
+        try { this.recent = JSON.parse(localStorage.getItem('recent-pages') || '[]'); } catch (e) { this.recent = []; }
+        const here = { title: document.title.replace(/ - [^-]+$/, ''), url: location.pathname + location.search };
+        const kept = [here, ...this.recent.filter((r) => r.url !== here.url)].slice(0, 7);
+        try { localStorage.setItem('recent-pages', JSON.stringify(kept)); } catch (e) {}
+        this.recent = kept.slice(1);
+        document.body.addEventListener('htmx:afterSwap', (e) => { if (e.target.id === 'palette-results') this.mark(0); });
+      },
+      show() { this.open = true; this.$nextTick(() => { this.$refs.q.focus(); this.mark(0); }); },
+      close() { this.open = false; },
+      toggle() { this.open ? this.close() : this.show(); },
+      slash(e) {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) return;
+        e.preventDefault(); this.show();
+      },
+      matches() {
+        const q = this.q.trim().toLowerCase();
+        if (!q) return this.actions.filter((a) => a.kind === 'new');
+        return this.actions.filter((a) => a.label.toLowerCase().includes(q)).slice(0, 8);
+      },
+      items() { return [...this.$refs.list.querySelectorAll('[data-palette-item]')]; },
+      mark(i) {
+        const items = this.items();
+        if (!items.length) return;
+        this.active = (i + items.length) % items.length;
+        items.forEach((el, n) => el.toggleAttribute('data-active', n === this.active));
+        items[this.active].scrollIntoView({ block: 'nearest' });
+      },
+      move(step) { this.mark(this.active + step); },
+      go() { const el = this.items()[this.active]; if (el) { this.close(); el.click(); } },
+    }));
+
     // cfg: { title, message, url, submit, danger, target, swap, fields: [{name, label, type, value, required, options}] }
     Alpine.data('actionDialog', () => ({
       open: false, busy: false, cfg: { fields: [] },

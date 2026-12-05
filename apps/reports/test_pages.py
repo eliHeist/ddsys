@@ -85,12 +85,25 @@ class PageTests(TestCase):
             reverse("finance:expense-new"), reverse("finance:transfer-new"), reverse("finance:income-new"),
             reverse("finance:adjustment-new"), reverse("finance:loans"), reverse("finance:loans") + "?status=all",
             reverse("finance:loan-new"), reverse("finance:loan", args=[self.loan.pk]),
-            reverse("core:company"), reverse("core:staff"), reverse("core:staff-new"),
+            reverse("core:company"), reverse("core:staff"), reverse("core:staff-new"), reverse("core:design"),
         ]
         for url in pages:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200, url)
+
+    def test_shell(self):
+        """The app shell: rail, breadcrumbs, the palette with role-filtered actions, the alerts bell."""
+        page = self.client.get(reverse("billing:invoice", args=[self.invoice.pk])) if hasattr(self, "invoice") \
+            else self.client.get(reverse("billing:invoices"))
+        self.assertContains(page, 'class="app-rail')
+        self.assertContains(page, 'aria-label="Breadcrumb"')
+        self.assertContains(page, '"New invoice"')  # palette action
+        self.assertContains(page, 'id="palette-actions"')
+        search = self.client.get(reverse("reports:search"), {"q": "x"})
+        self.assertNotContains(search, "Nothing found")  # under two letters: nothing, so no empty panel
+        search = self.client.get(reverse("reports:search"), {"q": "zzzz"})
+        self.assertContains(search, "Nothing found")
 
     def test_partials_for_live_search(self):
         response = self.client.get(reverse("billing:invoices") + "?q=INV", headers={"HX-Request": "true", "HX-Target": "invoice-rows"})

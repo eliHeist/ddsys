@@ -5,15 +5,15 @@ A card with a title bar: the standard block on detail pages (Work and quotes, Ta
         ... rows, flush to the edges ...
     </c-section>
 `padded` adds body padding for loose content; leave it off for tables and row lists.
-Same surface as <c-ui.card> (rounded-box, surface fill, box border), with the app's tighter header.
+A hairline box on the surface colour, no shadow (the Dakdot look).
 {% endcomment %}
 <c-vars title="" subtitle="" count="" :padded="False" class="" />
 
-<section {{ attrs }} class="rounded-box border border-[color:var(--color-card-border,var(--color-box-border))] bg-[var(--color-surface)] shadow-[var(--shadow-box)] {{ class }}">
+<section {{ attrs }} class="rounded-box border border-rule bg-surface {{ class }}">
     {% if title or actions %}
-        <div class="flex min-h-13 flex-wrap items-center justify-between gap-2 border-b border-box-border px-5 py-2.5">
+        <div class="flex min-h-13 flex-wrap items-center justify-between gap-2 border-b border-rule px-5 py-2.5">
             <div class="min-w-0">
-                <h2 class="flex items-center gap-2 text-[15px] font-semibold text-ink-900 dark:text-ink-50">{{ title }}{% if count != "" %} <span class="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-600 tabular-nums dark:bg-white/10 dark:text-ink-300">{{ count }}</span>{% endif %}</h2>
+                <h2 class="flex items-center gap-2 text-[15px] font-semibold text-fg">{{ title }}{% if count != "" %} <span class="rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold text-muted tabular-nums">{{ count }}</span>{% endif %}</h2>
                 {% if subtitle %}<p class="text-sm text-muted">{{ subtitle }}</p>{% endif %}
             </div>
             {% if actions %}<div class="flex flex-wrap items-center gap-2">{{ actions }}</div>{% endif %}

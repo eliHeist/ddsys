@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Design{% endblock %}
+{% block content %}
+<c-page-header title="Design" subtitle="Dakdot's look in one place: the tokens and components every page is made of. Switch the mode to check both.">
+  <nav class="segmented" aria-label="Mode" x-data="{ mode: window.theme.get() }" @theme-change.window="mode = $event.detail">
+    <button type="button" @click="window.theme.set('light')" :aria-current="mode === 'light' ? 'true' : null">Light</button>
+    <button type="button" @click="window.theme.set('dark')" :aria-current="mode === 'dark' ? 'true' : null">Dark</button>
+    <button type="button" @click="window.theme.set('system')" :aria-current="mode === 'system' ? 'true' : null">Device</button>
+  </nav>
+</c-page-header>
+
+<div class="grid gap-6">
+
+  {# --- Brand --- #}
+  <c-section title="Brand" :padded="True">
+    <div class="grid gap-8 md:grid-cols-[1fr_1.2fr]">
+      <div class="grid content-start gap-6">
+        <div class="flex items-end gap-8 text-fg">
+          <c-logo class="h-9 w-auto" />
+          <c-logo mark class="size-12" />
+        </div>
+        <p class="text-sm text-muted">The wordmark and the mark from dakdot.com, always in the text colour: black on light, white on dark. The “o” is the Dot.</p>
+      </div>
+      <ul class="grid gap-3 text-sm">
+        <li class="flex gap-3"><c-dot class="mt-2 text-fg" /><span><strong class="font-semibold">Black and white lead.</strong> <span class="text-muted">The primary action is the other colour of the page: black on light, white on dark. Everything else is grey.</span></span></li>
+        <li class="flex gap-3"><c-dot class="mt-2 text-fg" /><span><strong class="font-semibold">Colour means a service.</strong> <span class="text-muted">Red is development, blue is brand design, yellow is motion. They appear only on service tags and in charts.</span></span></li>
+        <li class="flex gap-3"><c-dot class="mt-2 text-fg" /><span><strong class="font-semibold">Statuses are quiet and always worded.</strong> <span class="text-muted">Muted green, amber and red, never the service hues, never colour alone.</span></span></li>
+        <li class="flex gap-3"><c-dot class="mt-2 text-fg" /><span><strong class="font-semibold">The Dot marks what matters.</strong> <span class="text-muted">Where you are, what is waiting, what is loading.</span></span></li>
+        <li class="flex gap-3"><c-dot class="mt-2 text-fg" /><span><strong class="font-semibold">Pills and hairlines.</strong> <span class="text-muted">Pill controls, 12px boxes, 1px rules, no shadows except things that float.</span></span></li>
+      </ul>
+    </div>
+  </c-section>
+
+  {# --- Colour --- #}
+  <c-section title="Colour" :padded="True">
+    <p class="eyebrow mb-3">Surfaces and text</p>
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      {% for token, label in surfaces %}
+        <div class="grid gap-1.5">
+          <div class="h-14 rounded-box border border-rule" style="background: var(--color-{{ token }})"></div>
+          <p class="text-xs font-medium">{{ label }}</p><p class="-mt-1.5 font-mono text-[11px] text-muted">--color-{{ token }}</p>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="eyebrow mb-3">Ink, from paper to ink</p>
+    <div class="mb-6 flex overflow-hidden rounded-box border border-rule">
+      {% for n in neutrals %}<div class="h-12 flex-1" style="background: var(--color-ink-{{ n }})" title="ink-{{ n }}"></div>{% endfor %}
+    </div>
+    <div class="grid gap-6 md:grid-cols-2">
+      <div>
+        <p class="eyebrow mb-3">Services: only for services</p>
+        <div class="grid grid-cols-3 gap-3">
+          {% for s in services %}
+            <div class="grid gap-1.5"><div class="h-14 rounded-box" style="background: var(--color-service-{{ s.code }})"></div><p class="text-xs font-medium">{{ s.name }}</p></div>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <p class="eyebrow mb-3">Statuses: only for statuses</p>
+        <div class="grid grid-cols-3 gap-3">
+          {% for token, label in status_tokens %}
+            <div class="grid gap-1.5"><div class="h-14 rounded-box" style="background: var(--color-{{ token }})"></div><p class="text-xs font-medium">{{ label }}</p></div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </c-section>
+
+  {# --- Type --- #}
+  <c-section title="Type" subtitle="Inter Tight. Numbers in tables and totals use tabular figures." :padded="True">
+    <div class="grid gap-3">
+      <p class="text-[26px] font-semibold leading-tight tracking-tight">Page title · Olympus School</p>
+      <p class="text-[15px] font-semibold">Section title · Invoices</p>
+      <p class="text-sm">Body text: the invoice is issued and waiting for payment.</p>
+      <p class="text-sm text-muted">Muted text: due 12 Dec 2026 · INV261000111</p>
+      <p class="eyebrow">Eyebrow label</p>
+      <p class="text-[28px] font-semibold tabular-nums tracking-tight">UGX 1,250,000</p>
+    </div>
+  </c-section>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    {# --- Buttons --- #}
+    <c-section title="Buttons" :padded="True">
+      <div class="grid gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <c-ui.button variant="primary">{% icon "plus" %} New invoice</c-ui.button>
+          <c-ui.button>Save draft</c-ui.button>
+          <c-ui.button variant="ghost">Cancel</c-ui.button>
+          <c-ui.button variant="danger" :outlined="True">Void</c-ui.button>
+          <c-ui.button variant="text">Link-style</c-ui.button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <c-ui.button variant="primary" size="sm">Small primary</c-ui.button>
+          <c-ui.button size="sm">Small</c-ui.button>
+          <c-ui.button size="icon" aria-label="Edit">{% icon "edit" %}</c-ui.button>
+          <c-ui.button variant="primary" size="sm" disabled>Disabled</c-ui.button>
+          <c-ui.button size="sm" class="htmx-request">Working <c-dot variant="loading" class="htmx-indicator" /></c-ui.button>
+        </div>
+        <p class="text-xs text-muted">One primary per screen area. Danger is an outline until the dialog that confirms it.</p>
+      </div>
+    </c-section>
+
+    {# --- Badges, statuses, services, the Dot --- #}
+    <c-section title="Statuses, services and the Dot" :padded="True">
+      <div class="grid gap-4">
+        <div class="flex flex-wrap gap-2">
+          {% for value, label, domain in statuses %}<c-status status="{{ value }}" domain="{{ domain }}" label="{{ label }}" />{% endfor %}
+        </div>
+        <c-service-tags :services="services" size="md" />
+        <div class="flex flex-wrap items-center gap-2">
+          {% for s in services %}<c-ui.badge color="{{ s.code }}">{{ s.name }}</c-ui.badge>{% endfor %}
+          <c-ui.badge>Neutral</c-ui.badge><c-ui.badge size="sm">12</c-ui.badge>
+        </div>
+        <div class="flex flex-wrap items-center gap-5 text-sm text-muted">
+          <span class="inline-flex items-center gap-2"><c-dot class="text-fg" /> current</span>
+          <span class="inline-flex items-center gap-2"><c-dot variant="attention" count="3" /> waiting</span>
+          <span class="inline-flex items-center gap-2 htmx-request"><c-dot variant="loading" class="htmx-indicator text-fg" /> loading</span>
+        </div>
+      </div>
+    </c-section>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    {# --- Forms --- #}
+    <c-section title="Forms" :padded="True">
+      <form class="grid gap-4" onsubmit="return false">
+        <div><c-ui.label for="d-name">Client name</c-ui.label><c-ui.input id="d-name" name="d-name" placeholder="e.g. Olympus School" /></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div><c-ui.label for="d-amount">Amount</c-ui.label><c-ui.input id="d-amount" name="d-amount" value="1,250,000" /></div>
+          <div><c-ui.label for="d-acct">Account</c-ui.label>
+            <c-ui.select.native id="d-acct" name="d-acct">{% for v, l in accounts %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</c-ui.select.native></div>
+        </div>
+        <div><c-ui.label for="d-notes">Notes</c-ui.label><c-ui.textarea id="d-notes" name="d-notes" placeholder="Multi-line fields keep the box radius"></c-ui.textarea>
+          <p class="mt-1 text-xs text-muted">Help text sits under the field.</p></div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" checked class="size-4 accent-[var(--color-fg)]"> Send to the client</label>
+        <div class="flex justify-end gap-2"><c-ui.button>Cancel</c-ui.button><c-ui.button variant="primary" type="submit">Save</c-ui.button></div>
+      </form>
+    </c-section>
+
+    {# --- Filters, dialogs, toasts --- #}
+    <c-section title="Filters, dialogs, toasts" :padded="True">
+      <div class="grid gap-5">
+        <nav class="segmented" aria-label="Example filter"><a href="#" aria-current="page">All</a><a href="#">Drafts</a><a href="#">Issued</a><a href="#">Paid</a><a href="#">Overdue</a></nav>
+        <div class="flex flex-wrap gap-2">
+          <c-ui.button size="sm" @click="$dispatch('open-dialog', { title: 'Record a payment', message: 'A dialog sits on the surface colour and floats.', url: '#', submit: 'Record', fields: [{ name: 'amount', label: 'Amount', type: 'number', required: true }] })">Open a dialog</c-ui.button>
+          <c-ui.button size="sm" @click="$dispatch('toast', { message: 'Invoice issued.', variant: 'success' })">Toast</c-ui.button>
+          <c-ui.button size="sm" @click="$dispatch('toast', { message: 'Instagram refused it: media could not be fetched.', variant: 'error' })">Error toast</c-ui.button>
+          <c-ui.button size="sm" @click="$dispatch('open-palette')">Command palette <kbd class="text-[11px] text-muted">Ctrl K</kbd></c-ui.button>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          {% include "core/_ui.html#stat" with label="Owed to Dakdot" value="UGX 4,820,000" hint="7 invoices" %}
+          {% include "core/_ui.html#stat" with label="Chats waiting" value="3" %}
+        </div>
+      </div>
+    </c-section>
+  </div>
+
+  {# --- Table and empty state --- #}
+  <div class="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+    <c-section title="Table" count="3">
+      <c-ui.table>
+        <thead><tr><th>Number</th><th>Client</th><th>Status</th><th class="text-right">Total</th></tr></thead>
+        <tbody>
+          <tr><td><a class="link" href="#">INV261000111</a></td><td>Olympus School</td><td><c-status status="paid" label="Paid" size="sm" /></td><td class="text-right tabular-nums">1,250,000</td></tr>
+          <tr><td><a class="link" href="#">INV261200211</a></td><td>Kaizen Safaris</td><td><c-status status="overdue" label="Overdue" size="sm" /></td><td class="text-right tabular-nums">3,400,000</td></tr>
+          <tr><td><a class="link" href="#">INV261500111</a></td><td>Kamy's Delights</td><td><c-status status="draft" label="Draft" size="sm" /></td><td class="text-right tabular-nums">780,000</td></tr>
+        </tbody>
+        <tfoot><tr><td colspan="3">Total</td><td class="text-right tabular-nums">5,430,000</td></tr></tfoot>
+      </c-ui.table>
+    </c-section>
+    <c-section title="Empty state">
+      {% include "core/_ui.html#empty" with message="No invoices yet. They appear here once a quotation is accepted or you start one." url="#" action="New invoice" %}
+    </c-section>
+  </div>
+
+  {# --- Charts --- #}
+  <c-section title="Charts" subtitle="Sample data. Service colours in their fixed order; hover a month; every chart has a table." :padded="True">
+    <div class="grid gap-8 lg:grid-cols-[2fr_1fr]">
+      <c-chart.stacked :chart="chart" title="Income by service, last 12 months" />
+      <div><p class="eyebrow mb-3">Share of the year</p><c-chart.share :chart="share" title="Share of the year's income by service" /></div>
+    </div>
+  </c-section>
+</div>
+{% endblock %}

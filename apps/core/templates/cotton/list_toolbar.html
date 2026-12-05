@@ -8,10 +8,9 @@ keeping the chosen tab; the views answer that request with the rows partial (wan
 
 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
   {% if tabs %}
-    <nav class="flex flex-wrap gap-1 text-sm" aria-label="Filter">
+    <nav class="segmented" aria-label="Filter">
       {% for value, label in tabs %}
-        <a href="?status={{ value }}"
-           class="rounded-control px-3 py-1.5 {% if status == value %}bg-accent text-accent-foreground{% else %}text-muted hover:bg-ink-200 dark:hover:bg-ink-800{% endif %}">{{ label }}</a>
+        <a href="?status={{ value }}" {% if status == value %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
   {% endif %}
