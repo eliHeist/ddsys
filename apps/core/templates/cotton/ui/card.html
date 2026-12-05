@@ -4,8 +4,8 @@
     title=""
     subheading=""
     :variant_classes="{
-        'raised': 'bg-[var(--color-surface)] shadow-[var(--shadow-box)] border border-[color:var(--color-card-border,var(--color-box-border))]',
-        'outline': 'border border-ink-200 dark:border-ink-700'
+        'raised': 'bg-surface border border-rule',
+        'outline': 'border border-rule'
     }"
     :padding_classes="{
         'none': '',
@@ -35,9 +35,9 @@ to the padded box.
     {{ variant_classes|get_item:variant }}
     {{ class }}
 ">
-    <div class="px-6 py-4 border-b border-[color:var(--color-box-border)]">
+    <div class="px-6 py-4 border-b border-rule">
         {% if title %}<h3 class="font-semibold">{{ title }}</h3>{% endif %}
-        {% if subheading %}<p class="text-sm opacity-60{% if title %} mt-0.5{% endif %}">{{ subheading }}</p>{% endif %}
+        {% if subheading %}<p class="text-sm text-muted{% if title %} mt-0.5{% endif %}">{{ subheading }}</p>{% endif %}
         {{ header }}
     </div>
     <div class="{{ padding_classes|get_item:padding }}">

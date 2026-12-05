@@ -1,0 +1,28 @@
+<c-vars color="ink" size="md" variant="" href="" class=""
+    :sizes="{'xs': 'text-[10px] h-4 px-1.5 gap-1', 'sm': 'text-[11px] h-5 px-2 gap-1', 'md': 'text-xs h-6 px-2.5 gap-1.5', 'lg': 'text-sm h-7 px-3 gap-1.5'}"
+    :colours="{
+        'ink': 'bg-raised text-muted',
+        'gray': 'bg-raised text-muted',
+        'green': 'tint [--tint:var(--color-success)]',
+        'amber': 'tint [--tint:var(--color-warning)]',
+        'red': 'tint [--tint:var(--color-danger)]',
+        'blue': 'text-fg ring-1 ring-inset ring-rule-strong',
+        'dev': 'tint [--tint:var(--color-service-dev)]',
+        'motion': 'tint [--tint:var(--color-service-motion)]',
+        'brand': 'tint [--tint:var(--color-service-brand)]'
+    }" />
+
+{% comment %}
+Project override of the kit's badge, on Dakdot's tokens: always a pill. Colours are roles, not hues:
+  ink / gray  neutral (draft, counts, labels)      green  success (paid)       amber  warning (partial, waiting)
+  red         danger (overdue, failed)             blue   "in play" (issued, active, approved): an ink outline
+  dev / motion / brand  a service (use <c-service-tags> rather than these directly)
+The kit's other colour names fall back to neutral. Re-check against the kit's badge.html when upgrading.
+{% endcomment %}
+{% with tone=colours|get_item:color|default:"bg-raised text-muted" %}
+{% if href %}
+<a {{ attrs }} href="{{ href }}" class="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full font-medium transition hover:opacity-80 {{ tone }} {{ sizes|get_item:size }} {{ class }}">{{ slot }}</a>
+{% else %}
+<span {{ attrs }} class="inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full font-medium {{ tone }} {{ sizes|get_item:size }} {{ class }}">{{ slot }}</span>
+{% endif %}
+{% endwith %}

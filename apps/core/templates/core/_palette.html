@@ -1,0 +1,55 @@
+{% load ui %}
+{# The command palette: search everything and run actions. Opened by Ctrl K, "/" or the header's Search button #}
+{# ($dispatch('open-palette')). Alpine component `palette` in core/_scripts.html. #}
+{{ palette_actions|json_script:"palette-actions" }}
+<div x-data="palette(JSON.parse(document.getElementById('palette-actions').textContent))"
+     @keydown.window.ctrl.k.prevent="toggle()" @keydown.window.meta.k.prevent="toggle()"
+     @keydown.window.slash="slash($event)" @open-palette.window="show()">
+  <div x-show="open" x-cloak x-transition.opacity class="fixed inset-0 z-[80] bg-ink-950/40 backdrop-blur-[2px]" @click="close()"></div>
+  <div x-show="open" x-cloak x-trap.noscroll="open"
+       x-transition:enter="transition duration-200 ease-[var(--ease-brand)]" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0"
+       role="dialog" aria-modal="true" aria-label="Search and commands"
+       class="fixed left-1/2 top-[12vh] z-[81] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-box border border-rule bg-surface shadow-[var(--shadow-float)]"
+       @keydown.escape.prevent="close()" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="go()">
+    <div class="flex items-center gap-3 border-b border-rule px-4">
+      {% icon "search" "size-[18px] text-muted" %}
+      <input x-ref="q" x-model="q" type="text" name="q" autocomplete="off" spellcheck="false"
+             placeholder="Search clients, projects, invoices… or type a command"
+             class="h-14 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-muted"
+             hx-get="{% url 'reports:search' %}" hx-trigger="input changed delay:200ms" hx-target="#palette-results" hx-swap="innerHTML"
+             aria-controls="palette-list">
+      <c-dot variant="loading" class="htmx-indicator text-muted" />
+      <kbd class="rounded-full border border-rule px-2 py-0.5 text-[11px] text-muted">Esc</kbd>
+    </div>
+    <div x-ref="list" id="palette-list" class="max-h-[60vh] overflow-y-auto p-2">
+      <div id="palette-results" x-show="q.trim().length >= 2"></div>
+
+      <template x-if="matches().length">
+        <div>
+          <p class="eyebrow px-3 pb-1 pt-2" x-text="q.trim() ? 'Commands' : 'Create'"></p>
+          <template x-for="a in matches()" :key="a.url + a.label">
+            <a :href="a.url" data-palette-item class="flex items-center gap-3 rounded-full px-3 py-2 text-sm text-fg data-[active]:bg-raised">
+              <span class="grid size-6 place-items-center rounded-full bg-raised text-muted" x-html="a.icon"></span>
+              <span x-text="a.label"></span>
+              <span class="ml-auto text-xs text-muted" x-text="a.hint"></span>
+            </a>
+          </template>
+        </div>
+      </template>
+
+      <template x-if="!q.trim() && recent.length">
+        <div>
+          <p class="eyebrow px-3 pb-1 pt-3">Recent</p>
+          <template x-for="r in recent" :key="r.url">
+            <a :href="r.url" data-palette-item class="flex items-center gap-3 rounded-full px-3 py-2 text-sm text-fg data-[active]:bg-raised">
+              <c-dot class="text-muted" /><span x-text="r.title"></span>
+            </a>
+          </template>
+        </div>
+      </template>
+    </div>
+    <div class="flex items-center gap-4 border-t border-rule px-4 py-2 text-[11px] text-muted">
+      <span><kbd class="font-sans">↑ ↓</kbd> move</span><span><kbd class="font-sans">Enter</kbd> open</span><span class="ml-auto"><kbd class="font-sans">Ctrl K</kbd> anywhere</span>
+    </div>
+  </div>
+</div>

@@ -1,11 +1,11 @@
 {% load ui %}
 {% if page_obj.object_list %}
-  <ul class="divide-y divide-ink-100 dark:divide-ink-800">
+  <ul class="divide-y divide-rule ">
     {% for post in page_obj %}
       <li>
-        <a href="{% url 'social:post' post.pk %}" class="flex items-center gap-3 px-4 py-3 hover:bg-ink-50 dark:hover:bg-ink-900">
+        <a href="{% url 'social:post' post.pk %}" class="flex items-center gap-3 px-4 py-3 hover:bg-raised ">
           {% with first=post.images.all|first %}
-            {% if first %}<img src="{{ first.prepared.url }}" alt="" class="size-12 shrink-0 rounded object-cover">{% else %}<span class="grid size-12 shrink-0 place-items-center rounded bg-ink-100 text-xs text-muted dark:bg-ink-800">No picture</span>{% endif %}
+            {% if first %}<img src="{{ first.prepared.url }}" alt="" class="size-12 shrink-0 rounded object-cover">{% else %}<span class="grid size-12 shrink-0 place-items-center rounded bg-raised text-xs text-muted ">No picture</span>{% endif %}
           {% endwith %}
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-medium">{{ post.title }}</p>

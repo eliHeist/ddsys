@@ -4,62 +4,72 @@
 	<c-slot name="title">{% block title %}{% endblock %}</c-slot>
 	<a
 		href="#main"
-		class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[100] focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">Skip to content</a>
-	<div class="flex min-h-screen">
-		<aside class="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-box-border bg-[var(--color-surface)] md:flex">
-			{% include "core/_nav.html" %}
+		class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[100] focus:rounded-full focus:bg-fg focus:px-4 focus:py-2 focus:text-[var(--color-bg)]">Skip to content</a>
+	<div class="flex min-h-screen" @keydown.window="if ($event.key === '[' && !['INPUT','TEXTAREA','SELECT'].includes($event.target.tagName) && !$event.target.isContentEditable) window.rail.toggle()">
+		<aside class="sticky top-0 z-50 hidden h-screen shrink-0 border-r border-rule bg-surface md:block">
+			<c-rail />
 		</aside>
 
 		<div class="flex min-w-0 flex-1 flex-col">
-			<header class="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-box-border bg-[color-mix(in_oklab,var(--color-surface)_85%,transparent)] px-3 backdrop-blur-md md:px-6">
-				{# mobile: the same navigation in a drawer #}
+			<header class="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-rule bg-[color-mix(in_oklab,var(--color-bg)_88%,transparent)] px-3 backdrop-blur-md md:px-6">
+				{# mobile: the same rail in a drawer #}
 				<div class="md:hidden">
-					<c-ui.drawer side="left" size="sm" title="{{ BRAND }}">
+					<c-ui.drawer side="left" size="sm" title="">
 						<c-ui.button variant="ghost" size="icon" @click="drawerOpen = true" aria-label="Open menu">{% icon "menu" "size-5" %}</c-ui.button>
-						<c-slot name="content">{% include "core/_nav.html" with in_drawer=True %}</c-slot>
+						<c-slot name="content"><c-logo class="mb-4 ml-2 h-[18px] w-auto text-fg" /><c-rail :drawer="True" /></c-slot>
 					</c-ui.drawer>
 				</div>
 
-				{# search: results come from reports:search into the panel under the box; "/" focuses it #}
-				<div class="relative max-w-xl flex-1"
-					x-data="{ open: false }"
-					@click.outside="open = false"
-					@keydown.escape.window="open = false">
-					<c-ui.input
-						type="search"
-						name="q"
-						x-ref="q"
-						autocomplete="off"
-						aria-label="Search"
-						placeholder="Search clients, projects, invoices, receipts   ( / )"
-						hx-get="{% url 'reports:search' %}"
-						hx-trigger="input changed delay:250ms, focus"
-						hx-target="#search-results"
-						hx-swap="innerHTML"
-						hx-boost="false"
-						@focus="open = true"
-						@input="open = true"
-						@keydown.window.slash="if (!['INPUT','TEXTAREA','SELECT'].includes($event.target.tagName)) { $event.preventDefault(); $refs.q.focus() }">
-						<c-slot name="left_addon">{% icon "search" %}</c-slot>
-					</c-ui.input>
-					<div
-						id="search-results"
-						x-show="open"
-						x-cloak
-						x-anchor.bottom-start.offset.6="$refs.q"
-						class="z-50 max-h-[70vh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-box border border-box-border bg-white p-1 shadow-lg dark:bg-ink-900"
-						@click="open = false"></div>
-				</div>
+				{# where you are: menu group / item / this page #}
+				<nav aria-label="Breadcrumb" class="hidden min-w-0 flex-1 items-center gap-2 text-[13px] text-muted sm:flex">
+					{% for c in crumbs %}
+						{% if not forloop.first %}<span aria-hidden="true" class="text-rule-strong">/</span>{% endif %}
+						{% if c.url and not crumbs_at_item %}<a href="{{ c.url }}" class="truncate transition-colors hover:text-fg">{{ c.label }}</a>
+						{% else %}<span class="truncate {% if forloop.last and crumbs_at_item %}font-medium text-fg{% endif %}" {% if forloop.last and crumbs_at_item %}aria-current="page"{% endif %}>{{ c.label }}</span>{% endif %}
+					{% endfor %}
+					{# the page itself: its <title>, without " - Dakdot" (a Django block can only be rendered once) #}
+					{% if crumbs and not crumbs_at_item %}<span aria-hidden="true" class="text-rule-strong">/</span><span class="truncate font-medium text-fg" aria-current="page" x-data x-text="document.title.replace(/ - [^-]+$/, '')"></span>{% endif %}
+				</nav>
+				<div class="flex-1 sm:hidden"></div>
 
-				<div class="flex items-center gap-1">
-					<span class="hidden sm:block">
-						<c-ui.button variant="primary" size="sm" href="{% url 'billing:invoice-new' %}">{% icon "plus" %} New invoice</c-ui.button>
-					</span>
+				<div class="flex items-center gap-1.5">
+					<button type="button" @click="$dispatch('open-palette')"
+						class="flex h-9 items-center gap-2 rounded-full border border-rule bg-surface pl-3 pr-1.5 text-[13px] text-muted transition-colors hover:border-rule-strong hover:text-fg focus-ring sm:w-56"
+						aria-label="Search and commands (Ctrl K)">
+						{% icon "search" %}<span class="hidden sm:inline">Search…</span>
+						<kbd class="ml-auto hidden rounded-full bg-raised px-2 py-0.5 font-sans text-[11px] sm:inline">Ctrl K</kbd>
+					</button>
+
+					<c-ui.dropdown align="end" min_width="13rem">
+						<c-slot name="trigger">
+							<c-ui.button size="sm" aria-label="Create">{% icon "plus" %}<span class="hidden sm:inline">New</span></c-ui.button>
+						</c-slot>
+						{% for q in quick_create %}
+							<c-ui.dropdown.item href="{{ q.url }}">{% icon q.icon "size-4 text-muted" %} {{ q.label }}</c-ui.dropdown.item>
+						{% endfor %}
+					</c-ui.dropdown>
+
+					<c-ui.dropdown align="end" min_width="18rem">
+						<c-slot name="trigger">
+							<button type="button" class="relative grid size-9 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-raised hover:text-fg focus-ring"
+								aria-label="{% if alerts %}{{ alerts|length }} thing{{ alerts|length|pluralize }} need{{ alerts|length|pluralize:'s,' }} attention{% else %}Nothing needs attention{% endif %}">
+								{% icon "bell" "size-[18px]" %}
+								{% if alerts %}<span class="absolute right-1.5 top-1.5 size-2 rounded-full bg-fg ring-2 ring-[var(--color-bg)]" aria-hidden="true"></span>{% endif %}
+							</button>
+						</c-slot>
+						<p class="eyebrow px-4 pb-1 pt-2">Needs attention</p>
+						{% for a in alerts %}
+							<c-ui.dropdown.item href="{{ a.url }}"><span class="flex w-full items-center gap-3"><c-dot variant="attention" count="{{ a.count }}" /><span>{{ a.text }}</span></span></c-ui.dropdown.item>
+						{% empty %}
+							<p class="px-4 py-3 text-sm text-muted">Nothing waiting. All clear.</p>
+						{% endfor %}
+					</c-ui.dropdown>
+
 					<c-theme.menu />
 					<c-ui.dropdown align="end" min_width="15rem">
 						<c-slot name="trigger">
 							<button type="button"
-								class="grid size-9 cursor-pointer place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground focus-ring"
+								class="grid size-9 cursor-pointer place-items-center rounded-full bg-fg text-xs font-semibold text-[var(--color-bg)] focus-ring"
 								aria-label="Account menu">{{ request.user|initials }}</button>
 						</c-slot>
 						<div class="px-4 py-2 text-xs text-muted">
@@ -76,12 +86,13 @@
 			</header>
 			<main
 				id="main"
-				class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">
+				class="page-enter mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">
 				{% block content %}{% endblock %}
 			</main>
 		</div>
 	</div>
 
+	{% include "core/_palette.html" %}
 	{% include "core/_action_dialog.html" %}
 	{# messages set before a redirect (apps.core.http.redirect_with_message) show as toasts #}
 	{% if messages %}

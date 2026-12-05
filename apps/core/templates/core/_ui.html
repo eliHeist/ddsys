@@ -5,15 +5,16 @@
   <c-ui.card padding="sm">
     <dl>
       <dt class="text-[13px] font-medium text-muted">{{ label }}</dt>
-      <dd class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight tabular-nums text-ink-900 dark:text-ink-50 {% if tone %}{{ tone }}{% endif %}">{{ value }}</dd>
+      <dd class="mt-2 text-[28px] leading-none font-semibold tracking-tight tabular-nums text-fg {% if tone %}{{ tone }}{% endif %}">{{ value }}</dd>
     </dl>
     {% if hint %}<p class="mt-1 text-xs text-muted">{{ hint }}</p>{% endif %}
   </c-ui.card>
 {% endpartialdef %}
 
 {% partialdef empty %}
-  <div class="grid place-items-center gap-2 px-4 py-10 text-center text-sm text-muted">
-    <p>{{ message }}</p>
+  <div class="grid place-items-center gap-3 px-4 py-10 text-center text-sm text-muted">
+    <c-logo mark class="size-9 text-rule-strong" label="" aria-hidden="true" />
+    <p class="max-w-sm">{{ message }}</p>
     {% if url %}<c-ui.button size="sm" href="{{ url }}">{{ action }}</c-ui.button>{% endif %}
   </div>
 {% endpartialdef %}
@@ -21,7 +22,7 @@
 {# Keeps the page's other query parameters (filters, search), which the kit's automatic mode would drop. #}
 {% partialdef pager %}
   {% if page_obj.has_previous or page_obj.has_next %}
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-box-border px-4 py-3 text-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-rule px-4 py-3 text-sm">
       <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
       <c-ui.pagination aria-label="Pages">
         <c-ui.pagination.prev href="{% if page_obj.has_previous %}{% querystring page=page_obj.previous_page_number %}{% endif %}" :disabled="{% if page_obj.has_previous %}False{% else %}True{% endif %}" />

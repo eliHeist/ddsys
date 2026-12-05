@@ -17,7 +17,7 @@
   {% endif %}
   {% if can.money and receipt.status == "valid" %}
     <c-ui.button variant="danger" :outlined="True" @click='$dispatch("open-dialog", {{ void_dialog|jsattr }})'>Void</c-ui.button>
-  {% endif %}
+ {% endif %}
 </c-page-header>
 <div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
 <div class="grid gap-4 lg:grid-cols-2">
@@ -30,12 +30,12 @@
           <div class="flex justify-between"><dt class="text-muted">Previously paid</dt><dd class="tabular-nums">{{ receipt.previously_paid|number }}</dd></div>
           <div class="flex justify-between"><dt class="text-muted">This payment</dt><dd class="tabular-nums">{{ receipt.amount|number }}</dd></div>
           <div class="flex justify-between border-t border-box-border pt-2 font-semibold"><dt>Balance due</dt><dd class="tabular-nums">{{ receipt.balance_due|number }}</dd></div>
-          {% if receipt.kept_as_credit %}<div class="flex justify-between text-accent"><dt>Kept as credit</dt><dd class="tabular-nums">{{ receipt.kept_as_credit|number }}</dd></div>{% endif %}
+          {% if receipt.kept_as_credit %}<div class="flex justify-between text-fg"><dt>Kept as credit</dt><dd class="tabular-nums">{{ receipt.kept_as_credit|number }}</dd></div>{% endif %}
         </dl>
         <p class="mt-3 text-xs text-muted">As it stood when this payment was recorded.{% if receipt.fee %} The client is credited the full amount; the fee is Dakdot's cost and is not on the printed receipt.{% endif %}</p>
-      </c-section>
-    {% else %}
-      <c-section title="Deposit" :padded="True">
+ </c-section>
+ {% else %}
+ <c-section title="Deposit" :padded="True">
         <dl class="grid gap-2 text-sm">
           <div class="flex justify-between gap-3"><dt class="text-muted">From</dt><dd><a class="link" href="{% url 'clients:detail' receipt.client_id %}">{{ receipt.client }}</a></dd></div>
           {% if receipt.quotation_id %}<div class="flex justify-between gap-3"><dt class="text-muted">On quotation</dt><dd><a class="link" href="{% url 'billing:quotation' receipt.quotation_id %}">{{ receipt.quotation.label }}</a></dd></div>{% endif %}

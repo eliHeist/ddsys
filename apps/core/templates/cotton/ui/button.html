@@ -4,28 +4,28 @@
     href=""
     type="button"
     :variants="{
-        'default': 'bg-white text-ink-800 border border-ink-200 shadow-[var(--shadow-button)] hover:bg-ink-50 hover:border-ink-300 dark:bg-white/5 dark:text-ink-200 dark:border-white/10 dark:hover:bg-white/10',
-        'primary': 'bg-accent text-accent-foreground hover:bg-accent-content border border-transparent shadow-[var(--shadow-button),inset_0_1px_0_rgb(255_255_255/0.12)]',
-        'secondary': 'bg-secondary text-bg hover:bg-secondary/80 border border-transparent',
-        'subtle': 'bg-ink-100 text-ink-600 dark:bg-ink-300/10 dark:text-ink-300 border border-transparent',
-        'danger': 'bg-red-500 text-white hover:bg-red-600 border border-transparent',
-        'ghost': 'bg-transparent text-ink-800 dark:text-white hover:bg-ink-100 dark:hover:bg-ink-800 border border-transparent',
-        'danger_ghost': 'bg-transparent text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30 border border-transparent',
-        'text': 'bg-transparent text-accent hover:text-accent-content hover:underline border border-transparent',
+        'default': 'bg-surface text-fg border border-rule-strong hover:bg-raised hover:border-fg/40',
+        'primary': 'bg-accent text-accent-foreground hover:bg-accent-content border border-transparent',
+        'secondary': 'bg-raised text-fg hover:bg-rule border border-transparent',
+        'subtle': 'bg-raised text-fg hover:bg-rule border border-transparent',
+        'danger': 'bg-danger text-white hover:opacity-90 border border-transparent dark:text-ink-950',
+        'ghost': 'bg-transparent text-fg hover:bg-raised border border-transparent',
+        'danger_ghost': 'bg-transparent text-danger hover:bg-danger/10 border border-transparent',
+        'text': 'bg-transparent text-fg underline decoration-rule-strong underline-offset-4 hover:decoration-fg border border-transparent',
     }"
     :outlined_variants="{
-        'default': 'border border-ink-200 text-ink-800 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800',
-        'primary': 'border border-accent text-accent hover:bg-accent/10',
-        'secondary': 'border border-secondary text-secondary hover:bg-secondary/10',
-        'subtle': 'border border-ink-200 text-ink-800 hover:bg-ink-100 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800',
-        'danger': 'border border-red-500 text-red-500 hover:bg-red-500/10',
-        'ghost': 'border border-ink-400 text-ink-600 hover:bg-ink-100 dark:border-ink-600 dark:text-ink-400 dark:hover:bg-ink-800',
-        'text': 'text-accent hover:text-accent-content hover:underline',
+        'default': 'border border-rule-strong text-fg hover:bg-raised',
+        'primary': 'border border-fg text-fg hover:bg-raised',
+        'secondary': 'border border-rule-strong text-fg hover:bg-raised',
+        'subtle': 'border border-rule text-fg hover:bg-raised',
+        'danger': 'border border-danger/50 text-danger hover:bg-danger/10',
+        'ghost': 'border border-rule text-muted hover:bg-raised hover:text-fg',
+        'text': 'text-fg hover:underline',
     }"
     :size_classes="{
         'xs': 'text-xs py-1 px-2',
-        'sm': 'text-[13px] h-8 px-3',
-        'md': 'text-sm h-9 px-3.5',
+        'sm': 'text-[13px] h-8 px-3.5',
+        'md': 'text-sm h-9 px-4',
         'lg': 'text-base py-2.5 px-4',
         'xl': 'text-lg py-3 px-5',
         '2xl': 'text-xl py-3.5 px-6',
@@ -40,9 +40,9 @@
 Renders a <button> by default, or an <a> styled as a button when `href` is set
 (for link actions like CTAs, avoiding an invalid button-inside-anchor).
 Project override of the kit's button: `type` works (the kit hard-codes type="button"), the content is a
-`flex items-center gap-2` row so icons line up with text (`w-fit` keeps it from stretching when it sits in a
-block), SaaS-style default/primary looks, and it adds the `secondary` and `danger_ghost` variants and the
-`icon` / `iconSm` square sizes. Re-check against the kit's button.html when upgrading django-cotton-ui.
+`flex items-center gap-2` row so icons line up with text, pill shaped (--radius-button). Dakdot's black and
+white: primary is ink on light and paper on dark; default is an outline. Adds `secondary`, `danger_ghost` and
+the `icon` / `iconSm` square sizes. Re-check against the kit's button.html when upgrading django-cotton-ui.
 {% endcomment %}
 {% if href %}
 <a

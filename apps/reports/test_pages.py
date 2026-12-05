@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 
+from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -59,7 +60,8 @@ class PageTests(TestCase):
 
     def test_pages_render(self):
         pages = [
-            reverse("reports:dashboard"), reverse("reports:search") + "?q=oly",
+            reverse("reports:dashboard"), reverse("reports:reports"), reverse("reports:search") + "?q=oly",
+            reverse("projects:list") + "?service=dev",
             reverse("clients:list"), reverse("clients:list") + "?q=oly", reverse("clients:detail", args=[self.client_.pk]),
             reverse("clients:new"), reverse("clients:edit", args=[self.client_.pk]),
             reverse("clients:statement", args=[self.client_.pk]),
@@ -85,12 +87,65 @@ class PageTests(TestCase):
             reverse("finance:expense-new"), reverse("finance:transfer-new"), reverse("finance:income-new"),
             reverse("finance:adjustment-new"), reverse("finance:loans"), reverse("finance:loans") + "?status=all",
             reverse("finance:loan-new"), reverse("finance:loan", args=[self.loan.pk]),
-            reverse("core:company"), reverse("core:staff"), reverse("core:staff-new"),
+            reverse("core:company"), reverse("core:staff"), reverse("core:staff-new"), reverse("core:design"),
         ]
         for url in pages:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200, url)
+
+    def test_shell(self):
+        """The app shell: rail, breadcrumbs, the palette with role-filtered actions, the alerts bell."""
+        page = self.client.get(reverse("billing:invoice", args=[self.invoice.pk])) if hasattr(self, "invoice") \
+            else self.client.get(reverse("billing:invoices"))
+        self.assertContains(page, 'class="app-rail')
+        self.assertContains(page, 'aria-label="Breadcrumb"')
+        self.assertContains(page, '"New invoice"')  # palette action
+        self.assertContains(page, 'id="palette-actions"')
+        search = self.client.get(reverse("reports:search"), {"q": "x"})
+        self.assertNotContains(search, "Nothing found")  # under two letters: nothing, so no empty panel
+        search = self.client.get(reverse("reports:search"), {"q": "zzzz"})
+        self.assertContains(search, "Nothing found")
+
+    def test_services_reports_and_dashboard(self):
+        """Services on a project (chips on the form, filter, tags), income split equally between a project's
+        services on Reports (MONEY only), and the dashboard's two columns."""
+        from decimal import Decimal
+
+        from apps.projects.models import Service
+        from apps.reports import selectors
+
+        dev, brand = Service.objects.get(code="dev"), Service.objects.get(code="brand")
+        form = self.client.get(reverse("projects:edit", args=[self.project.pk]))
+        self.assertContains(form, 'value="motion"')  # a chip per service, valued by code
+        response = self.client.post(reverse("projects:edit", args=[self.project.pk]), {
+            "title": self.project.title, "client": self.client_.pk, "status": "active", "services": ["dev", "brand"]})
+        self.assertEqual(response.status_code, 302 if not response.headers.get("HX-Redirect") else 200)
+        self.assertEqual(set(self.project.services.values_list("code", flat=True)), {"dev", "brand"})
+        self.assertContains(self.client.get(reverse("projects:list") + "?service=brand"), self.project.title)
+        self.assertNotContains(self.client.get(reverse("projects:list") + "?service=motion"), "End of year 2026")
+
+        self.assertEqual(selectors.split_by_service(Decimal(301), ["dev", "brand"]), {"dev": 151, "brand": 150})
+        self.assertEqual(selectors.split_by_service(Decimal(5), []), {"none": 5})
+        _, series = async_to_sync(selectors.income_by_service)()
+        year = {s["key"]: sum(s["values"]) for s in series}
+        # the 300,000 receipt on the project's invoice splits in two; the deposit (no project) is not tagged
+        self.assertEqual((year["dev"], year["brand"], year["motion"]), (150000, 150000, 0))
+        self.assertEqual(year["none"], 200000)
+        self.assertEqual([s["key"] for s in series], ["dev", "brand", "motion", "none"])  # fixed colour order
+        page = self.client.get(reverse("reports:reports"))
+        self.assertContains(page, "Income by service")
+        self.assertContains(page, "Show as a table")
+
+        staff = get_user_model().objects.create_user("staff@dakdot.com", password="x" * 12)
+        StaffProfile.objects.create(user=staff, role=StaffProfile.Role.STAFF)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(reverse("reports:reports")).status_code, 403)
+        dashboard = self.client.get(reverse("reports:dashboard"))
+        self.assertContains(dashboard, "Needs attention")
+        self.assertContains(dashboard, "Coming up")
+        self.assertContains(dashboard, "draft invoices to check and issue")  # the draft and the subscription's
+        self.assertNotContains(dashboard, "Owed to Dakdot")  # money figures live on Reports
 
     def test_partials_for_live_search(self):
         response = self.client.get(reverse("billing:invoices") + "?q=INV", headers={"HX-Request": "true", "HX-Target": "invoice-rows"})

@@ -28,7 +28,7 @@
   {% endif %}
 </c-page-header>
 <div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
-{% if post.error %}<div class="mb-4 rounded-box border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100">Not published: {{ post.error }}</div>{% endif %}
+{% if post.error %}<div class="mb-4 rounded-box border border-danger/25 bg-danger-soft px-5 py-3 text-sm text-danger ">Not published: {{ post.error }}</div>{% endif %}
 {% if post.status == "approved" %}<p class="mb-4 text-sm text-muted">Approved by {% firstof post.approved_by.get_full_name post.approved_by.email %}. Any change sends it back to draft.</p>{% endif %}
 
 <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -47,9 +47,9 @@
                   <c-ui.button size="sm" type="button" hx-post="{% url 'social:post-write' post.pk %}" hx-include="[name=brief]" hx-disabled-elt="this"
                     hx-confirm="{% if post.caption %}Replace the caption, hashtags and alt text with Claude's?{% else %}Ask Claude to write it?{% endif %}">Write with Claude<span class="htmx-indicator ml-1">…</span></c-ui.button>
                   <span class="text-xs text-muted">Sends the brief, Dakdot's details and the price list's selling prices. No client details.</span>
-                </div>
-              {% endif %}
-              {% if field.name == "caption" %}<p class="mt-1 text-xs text-muted">Caption and hashtags together: at most {{ max_caption|number }} characters.</p>{% endif %}
+ </div>
+ {% endif %}
+ {% if field.name == "caption" %}<p class="mt-1 text-xs text-muted">Caption and hashtags together: at most {{ max_caption|number }} characters.</p>{% endif %}
             </div>
           {% endfor %}
           <div class="flex justify-end"><c-ui.button type="submit" variant="primary">Save</c-ui.button></div>
@@ -79,9 +79,9 @@
               <div class="flex items-center justify-between text-xs text-muted">
                 <span>{{ image.order }} · {{ image.width }}×{{ image.height }}</span>
                 {% if editable %}<span class="flex gap-1">
-                  {% if not forloop.first %}<button class="hover:text-ink-900 dark:hover:text-white" hx-post="{% url 'social:image-move' image.pk %}" hx-vals='{"step": "up"}' aria-label="Move earlier">←</button>{% endif %}
-                  {% if not forloop.last %}<button class="hover:text-ink-900 dark:hover:text-white" hx-post="{% url 'social:image-move' image.pk %}" hx-vals='{"step": "down"}' aria-label="Move later">→</button>{% endif %}
-                  <button class="text-red-600" hx-post="{% url 'social:image-remove' image.pk %}" hx-confirm="Remove this picture?" aria-label="Remove">✕</button>
+                  {% if not forloop.first %}<button class="hover:text-fg " hx-post="{% url 'social:image-move' image.pk %}" hx-vals='{"step": "up"}' aria-label="Move earlier">←</button>{% endif %}
+                  {% if not forloop.last %}<button class="hover:text-fg " hx-post="{% url 'social:image-move' image.pk %}" hx-vals='{"step": "down"}' aria-label="Move later">→</button>{% endif %}
+                  <button class="text-danger" hx-post="{% url 'social:image-remove' image.pk %}" hx-confirm="Remove this picture?" aria-label="Remove">✕</button>
                 </span>{% endif %}
               </div>
             </li>
@@ -104,12 +104,12 @@
 
   <aside class="grid content-start gap-4">
     <c-section title="Preview" :padded="True">
-      <div class="overflow-hidden rounded-box border border-ink-200 bg-white text-sm text-ink-900 dark:border-ink-700">
+      <div class="overflow-hidden rounded-box border border-rule bg-surface text-sm text-fg ">
         <div class="flex items-center gap-2 px-3 py-2"><span class="size-7 rounded-full bg-gradient-to-tr from-amber-400 to-pink-600"></span><span class="font-semibold">{{ BRAND|lower }}</span></div>
         {% with first=images|first %}
-          {% if first %}<img src="{{ first.prepared.url }}" alt="{{ post.alt_text }}" class="w-full" style="aspect-ratio: {{ first.width }} / {{ first.height }}">{% else %}<div class="grid aspect-square place-items-center bg-ink-100 text-xs text-ink-500">No picture yet</div>{% endif %}
+          {% if first %}<img src="{{ first.prepared.url }}" alt="{{ post.alt_text }}" class="w-full" style="aspect-ratio: {{ first.width }} / {{ first.height }}">{% else %}<div class="grid aspect-square place-items-center bg-raised text-xs text-muted">No picture yet</div>{% endif %}
         {% endwith %}
-        {% if images|length > 1 %}<p class="px-3 pt-2 text-center text-xs text-ink-500">1 of {{ images|length }}</p>{% endif %}
+        {% if images|length > 1 %}<p class="px-3 pt-2 text-center text-xs text-muted">1 of {{ images|length }}</p>{% endif %}
         <p class="whitespace-pre-line px-3 py-2"><span class="font-semibold">{{ BRAND|lower }}</span> {{ post.full_caption|default:"(no caption yet)" }}</p>
       </div>
     </c-section>

@@ -25,12 +25,12 @@
   <ol class="grid list-decimal gap-2 pl-5 text-sm">
     <li>In the Railway project, <em>New › GitHub Repo</em>: the same repository and branch as the web service. It builds from the same Dockerfile. Name it after the job (e.g. <code>process-inbox</code>).</li>
     <li><em>Settings › Deploy › Custom Start Command</em>: the command from the table below. It replaces the web server's start-up, so this copy only runs the job.</li>
-    <li><em>Settings › Cron Schedule</em>: the schedule from the table. Railway's times are <strong>UTC</strong> (Kampala is UTC+3) and runs must be at least 5 minutes apart.</li>
-    <li><em>Variables</em>: the same settings as the web service, at least <code>DATABASE_URL</code>, <code>SECRET_KEY</code>, <code>SECRETS_KEY</code>, <code>ANTHROPIC_API_KEY</code>, the <code>WHATSAPP_*</code> and <code>META_*</code> settings and the <code>AZURE_*</code> storage settings (with <code>AZURE_MEDIA_CONTAINER</code>: each service has its own disk, so pictures and voice notes must go to Azure to be seen everywhere; without it the job leaves them to the web service). Easiest: make them <em>shared variables</em> in the project settings, or reference the web service's (<code>${% templatetag openvariable %}web.DATABASE_URL{% templatetag closevariable %}</code>, with your web service's name). The database must be Railway's Postgres: each service has its own disk, so SQLite can't be shared.</li>
-    <li>No public domain: these services don't serve pages.</li>
-    <li>Check it: the service's page lists each run with its log (and can run one now); after the first run, “Last run” above updates.</li>
-  </ol>
-  <div class="mt-3 overflow-x-auto">
+ <li><em>Settings › Cron Schedule</em>: the schedule from the table. Railway's times are <strong>UTC</strong> (Kampala is UTC+3) and runs must be at least 5 minutes apart.</li>
+ <li><em>Variables</em>: the same settings as the web service, at least <code>DATABASE_URL</code>, <code>SECRET_KEY</code>, <code>SECRETS_KEY</code>, <code>ANTHROPIC_API_KEY</code>, the <code>WHATSAPP_*</code> and <code>META_*</code> settings and the <code>AZURE_*</code> storage settings (with <code>AZURE_MEDIA_CONTAINER</code>: each service has its own disk, so pictures and voice notes must go to Azure to be seen everywhere; without it the job leaves them to the web service). Easiest: make them <em>shared variables</em> in the project settings, or reference the web service's (<code>${% templatetag openvariable %}web.DATABASE_URL{% templatetag closevariable %}</code>, with your web service's name). The database must be Railway's Postgres: each service has its own disk, so SQLite can't be shared.</li>
+ <li>No public domain: these services don't serve pages.</li>
+ <li>Check it: the service's page lists each run with its log (and can run one now); after the first run, “Last run” above updates.</li>
+ </ol>
+ <div class="mt-3 overflow-x-auto">
     <table class="w-full text-sm">
       <thead><tr class="text-left text-xs text-muted"><th class="py-1 pr-4 font-medium">Custom Start Command</th><th class="py-1 pr-4 font-medium">Cron Schedule (UTC)</th><th class="py-1 font-medium">Means</th></tr></thead>
       <tbody>
@@ -46,14 +46,14 @@
 <div class="mt-4 grid gap-4 lg:grid-cols-2">
   <c-section title="Your own Linux server (cron)" :padded="True">
     <p class="mb-2 text-sm text-muted">Run <code>crontab -e</code> as the user that runs Dakdot and add these lines (use the full path to <code>uv</code>, from <code>which uv</code>):</p>
-    <pre class="overflow-x-auto rounded-control bg-ink-100 p-3 text-xs dark:bg-ink-800">{% for j in jobs %}{{ j.cron }} cd {{ base_dir }} && /usr/local/bin/uv run python manage.py {{ j.name }} >> logs/{{ j.name }}.log 2>&1
+    <pre class="overflow-x-auto rounded-control bg-raised p-3 text-xs ">{% for j in jobs %}{{ j.cron }} cd {{ base_dir }} && /usr/local/bin/uv run python manage.py {{ j.name }} >> logs/{{ j.name }}.log 2>&1
 {% endfor %}</pre>
   </c-section>
   <c-section title="Windows (Task Scheduler) or Azure" :padded="True">
     <ul class="grid list-disc gap-2 pl-5 text-sm text-muted">
       <li><strong>Windows:</strong> Task Scheduler › Create Task. Action: program <code>uv</code>, arguments <code>run python manage.py process_inbox</code>, start in <code>{{ base_dir }}</code>. Trigger: daily, repeat every 1 minute for 1 day. A second task for <code>publish_posts</code>, every 5 minutes, and a third for <code>bill_subscriptions</code>, daily.</li>
       <li><strong>Azure App Service:</strong> a WebJob (triggered, with a CRON schedule such as <code>0 * * * * *</code> for every minute; Azure's schedules have seconds first) running the same commands, or a Function / Logic App that calls them.</li>
-    </ul>
-  </c-section>
+ </ul>
+ </c-section>
 </div>
 {% endblock %}

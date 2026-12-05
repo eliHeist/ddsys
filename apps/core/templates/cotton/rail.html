@@ -1,0 +1,56 @@
+{% load ui %}
+<c-vars :drawer="False" />
+{% comment %}
+The main navigation: a rail of icons that opens to show labels (the button at the bottom, or "[").
+Items come from apps.core.context_processors.nav (filtered by role). The current page is marked with the Dot;
+things waiting for a person show a count. The mobile drawer uses the same rail, always open (drawer).
+{% endcomment %}
+<nav class="app-rail {% if drawer %}is-drawer{% endif %} flex h-full flex-col" aria-label="Main">
+  {% if not drawer %}
+    <a href="{% url 'reports:dashboard' %}" class="flex h-14 shrink-0 items-center px-5 text-fg" aria-label="{{ BRAND }}: dashboard">
+      <c-logo mark class="rail-closed-only size-6" />
+      <c-logo class="rail-open-only h-[18px] w-auto" />
+    </a>
+  {% endif %}
+  <div class="rail-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
+    {% for group in nav %}
+      <div class="mt-4 first:mt-1">
+        <p class="eyebrow rail-open-only mb-1 px-2.5">{{ group.title }}</p>
+        <div class="rail-closed-only mx-2.5 mb-2 h-px bg-rule" aria-hidden="true"></div>
+        <ul class="grid gap-0.5">
+          {% for item in group.items %}
+            <li>
+              <a href="{{ item.url }}" data-tip="{{ item.label }}"
+                 class="group flex h-9 items-center gap-3 rounded-full px-2.5 text-[13.5px] transition-colors focus-ring
+                        {% if item.active %}bg-raised font-semibold text-fg{% else %}text-muted hover:bg-raised hover:text-fg{% endif %}"
+                 {% if item.active %}aria-current="page"{% endif %}>
+                <span class="relative grid size-5 shrink-0 place-items-center">
+                  {% icon item.icon "size-[18px]" %}
+                  {% if item.badge %}<span class="rail-closed-only absolute -right-1 -top-1 size-2 rounded-full bg-fg ring-2 ring-[var(--color-surface)]" aria-hidden="true"></span>{% endif %}
+                </span>
+                <span class="rail-label flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">
+                  <span class="truncate">{{ item.label }}</span>
+                  {% if item.badge %}<c-dot variant="attention" count="{{ item.badge }}" label="{{ item.badge }} waiting" class="ml-auto" />
+                  {% elif item.active %}<c-dot class="ml-auto" />{% endif %}
+                </span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endfor %}
+  </div>
+  {% if not drawer %}
+    <div class="shrink-0 border-t border-rule p-3">
+      <button type="button" onclick="window.rail.toggle()" data-tip="Open the menu  ["
+              class="flex h-9 w-full items-center gap-3 rounded-full px-2.5 text-[13px] text-muted transition-colors hover:bg-raised hover:text-fg focus-ring"
+              aria-label="Open or close the menu ([)">
+        <span class="grid size-5 shrink-0 place-items-center">
+          <svg class="rail-closed-only size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>
+          <svg class="rail-open-only size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
+        </span>
+        <span class="rail-label whitespace-nowrap">Close the menu <kbd class="ml-1 rounded border border-rule px-1 font-sans text-[11px]">[</kbd></span>
+      </button>
+    </div>
+  {% endif %}
+</nav>

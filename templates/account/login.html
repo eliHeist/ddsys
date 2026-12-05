@@ -1,10 +1,8 @@
 {% load i18n %}
 {% load allauth account %}
 
-<c-layout.base>
-    <div class="grid place-content-center h-screen">
-        <c-ui.card class="w-8/10 sm:min-w-md grid gap-4">
-            <h2 class="text-h2">{% trans "Sign In" %}</h2>
+<c-layout.signin>
+            <h2>{% trans "Sign in" %}</h2>
 
             {% if form.non_field_errors %}
                 <div class="space-y-2">
@@ -80,7 +78,7 @@
                         <c-ui.description>{{ form.remember.help_text }}</c-ui.description>
                     {% endif %}
                 </c-ui.field>
-                <c-ui.button variant="primary" type="submit">{% trans "Log In with Password" %}</c-ui.button>
+                <c-ui.button variant="primary" type="submit">{% trans "Sign in" %}</c-ui.button>
             </form>
         
             {% if PASSKEY_LOGIN_ENABLED %}
@@ -90,11 +88,10 @@
                 {% trans "Sign in with a Passkey" %}
             </c-ui.button>
             {% endif %}
-        </c-ui.card>
-    </div>
+        
 
-    {{ block.super }}
+    
     {% if PASSKEY_LOGIN_ENABLED %}
         {% include "mfa/webauthn/snippets/login_script.html" with button_id="passkey_login" %}
     {% endif %}
-</c-layout.base>
+</c-layout.signin>

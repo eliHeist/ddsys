@@ -212,7 +212,7 @@ def _prepare(conversation_id, force, now):
 @transaction.atomic
 def _save_draft(conversation_id, latest, context, draft):
     """Store Claude's draft (unless the client wrote again meanwhile). Returns the message, or None."""
-    conv = Conversation.objects.select_for_update().select_related("client").get(pk=conversation_id)
+    conv = Conversation.objects.select_for_update(of=("self",)).select_related("client").get(pk=conversation_id)
     newest = conv.messages.exclude(status=Message.Status.DRAFT).order_by("created_at", "pk").last()
     if newest.pk != latest.pk:
         return None  # they wrote again: the next run drafts a reply to everything

@@ -17,9 +17,25 @@
               {% if field.help_text %}<c-ui.description>{{ field.help_text }}</c-ui.description>{% endif %}
               {% for e in field.errors %}<c-ui.error message="{{ e }}" />{% endfor %}
             </div>
+          {% elif field.widget_type == "chipselect" %}
+            <fieldset class="sm:col-span-2">
+              <legend class="mb-1.5 text-[13px] text-fg">{{ field.label }}</legend>
+              <div class="flex flex-wrap gap-2">
+                {% for opt in field %}
+                  <label class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-rule-strong px-3.5 text-sm text-muted transition-colors hover:text-fg has-[:checked]:border-fg has-[:checked]:text-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg">
+                    {{ opt.tag }}
+                    {% if field.field.widget.dot %}<span class="size-2 rounded-full" style="background: var(--color-{{ field.field.widget.dot }}-{{ opt.data.value }}, var(--color-{{ field.field.widget.dot }}-none))" aria-hidden="true"></span>{% endif %}
+                    {{ opt.choice_label }}
+                    <svg class="hidden size-3.5 peer-checked:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+                  </label>
+                {% endfor %}
+              </div>
+              {% if field.help_text %}<p class="mt-1 text-xs text-muted">{{ field.help_text }}</p>{% endif %}
+              {% for e in field.errors %}<c-ui.error message="{{ e }}" />{% endfor %}
+            </fieldset>
           {% else %}
             <div class="{% if field.widget_type == 'textarea' or field.name == 'address' or field.name == 'notes' %}sm:col-span-2{% endif %}">
-              <c-ui.label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-red-600" aria-hidden="true">*</span>{% endif %}</c-ui.label>
+              <c-ui.label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</c-ui.label>
               {{ field }}
               {% if field.help_text %}<p class="mt-1 text-xs text-muted">{{ field.help_text }}</p>{% endif %}
               {% for e in field.errors %}<c-ui.error message="{{ e }}" />{% endfor %}

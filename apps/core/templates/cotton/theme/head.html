@@ -68,4 +68,16 @@ a "theme-change" window event with the mode as its detail.
         window.theme = { get: get, set: set, isDark: isDark };
         apply();
     })();
+
+    // The sidebar rail: open (labels) or closed (icons), remembered per browser. Set before the first paint.
+    (function () {
+        var KEY = "rail";
+        function isOpen() { try { return localStorage.getItem(KEY) === "open"; } catch (e) { return false; } }
+        function set(open) {
+            try { localStorage.setItem(KEY, open ? "open" : "closed"); } catch (e) {}
+            document.documentElement.classList.toggle("rail-open", open);
+        }
+        document.documentElement.classList.toggle("rail-open", isOpen());
+        window.rail = { isOpen: isOpen, toggle: function () { set(!isOpen()); } };
+    })();
 </script>

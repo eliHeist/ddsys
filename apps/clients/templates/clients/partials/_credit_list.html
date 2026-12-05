@@ -7,7 +7,7 @@
         <a class="link" href="{% url 'billing:receipt' r.pk %}">{{ r.number }}</a>
         <span class="block text-xs text-muted">{{ r.date|date:"d/m/Y" }} · {{ r.purpose }}{% if r.credit != r.amount %} · {{ r.amount|number }} received{% endif %}</span>
       </div>
-      <span class="font-semibold tabular-nums text-accent">{{ r.credit|number }}</span>
+      <span class="font-semibold tabular-nums text-fg">{{ r.credit|number }}</span>
     </li>
   {% endfor %}
 </ul>

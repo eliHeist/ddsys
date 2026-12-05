@@ -1,0 +1,16 @@
+{% comment %}
+The signed-out pages (sign in, password reset, confirm access): the wordmark over one centred box on the page
+colour. Each page's <h2> is its title.
+    <c-layout.signin> <h2>Sign in</h2> ...form... </c-layout.signin>
+{% endcomment %}
+<c-layout.base>
+    <div class="grid min-h-screen place-items-center px-4 py-10">
+        <div class="page-enter w-full max-w-sm">
+            <div class="mb-8 flex justify-center text-fg"><c-logo class="h-7 w-auto" /></div>
+            <div class="grid gap-4 rounded-box border border-rule bg-surface p-6 sm:p-8 [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-fg">
+                {{ slot }}
+            </div>
+            <p class="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><c-dot />Dakdot Creations · Kampala</p>
+        </div>
+    </div>
+</c-layout.base>

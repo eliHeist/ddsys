@@ -15,10 +15,10 @@
   {% if not loan.is_void %}
     {% if repay_dialog %}<c-ui.button variant="primary" @click='$dispatch("open-dialog", {{ repay_dialog|jsattr }})'>{% icon "cash" %} {% if loan.paid_costs_directly %}Reimburse{% else %}Repay{% endif %}</c-ui.button>{% endif %}
     <c-ui.button hx-post="{% url 'finance:loan-must-repay' loan.pk %}" hx-vals='{"must_repay": "{{ loan.must_repay|yesno:"0,1" }}"}'
-      hx-confirm="{% if loan.must_repay %}Mark this as not to be refunded? Nothing will show as owed.{% else %}Mark this as to be refunded?{% endif %}">
+ hx-confirm="{% if loan.must_repay %}Mark this as not to be refunded? Nothing will show as owed.{% else %}Mark this as to be refunded?{% endif %}">
       {% if loan.must_repay %}Not to be refunded{% else %}To be refunded{% endif %}</c-ui.button>
     {% if not loan.expense_rows %}<c-ui.button variant="danger" :outlined="True" @click='$dispatch("open-dialog", {{ void_dialog|jsattr }})'>Void</c-ui.button>{% endif %}
-  {% endif %}
+ {% endif %}
 </c-page-header>
 <div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
 <div class="mb-4 grid gap-3 sm:grid-cols-3">
@@ -46,7 +46,7 @@
       <div class="flex justify-between gap-3"><dt class="text-muted">Reference</dt><dd>{{ loan.reference|default:"-" }}</dd></div>
       <div class="flex justify-between gap-3"><dt class="text-muted">Recorded by</dt><dd>{% firstof loan.created_by.get_full_name loan.created_by.email "-" %}</dd></div>
       <div class="grid gap-1"><dt class="text-muted">For</dt><dd>{{ loan.purpose }}</dd></div>
-      {% if loan.is_void %}<div class="grid gap-1 rounded-control bg-red-50 p-2 text-red-800 dark:bg-red-950/30 dark:text-red-200"><dt class="font-medium">Voided {{ loan.voided_at|date:"j M Y" }}</dt><dd>{{ loan.void_reason }}</dd></div>{% endif %}
+      {% if loan.is_void %}<div class="grid gap-1 rounded-control bg-danger-soft p-2 text-danger "><dt class="font-medium">Voided {{ loan.voided_at|date:"j M Y" }}</dt><dd>{{ loan.void_reason }}</dd></div>{% endif %}
     </dl>
   </c-section>
 </div>

@@ -24,6 +24,7 @@ NAV = [
         ("Receipts", "billing:receipts", "check", p.MONEY, False),
     ]),
     ("Money", [
+        ("Reports", "reports:reports", "pie", p.MONEY, False),
         ("Accounts", "finance:accounts", "cash", p.MONEY, False),
         ("Expenses", "finance:expenses", "box", p.MONEY, False),
         ("Owed back", "finance:loans", "coins", p.MONEY, False),
@@ -34,7 +35,19 @@ NAV = [
         ("Integrations", "core:integrations", "external", p.ADMINS, False),
         ("API keys", "core:api-keys", "settings", p.ADMINS, False),
         ("Company settings", "core:company", "settings", p.ADMINS, False),
+        ("Design", "core:design", "layers", None, False),
     ]),
+]
+
+# The header's "+ New" menu: (label, url name, icon, roles or None for everyone)
+QUICK_CREATE = [
+    ("Invoice", "billing:invoice-new", "receipt", None),
+    ("Quotation", "billing:quotation-new", "file", None),
+    ("Estimate", "pricing:estimate-new", "calculator", None),
+    ("Expense", "finance:expense-new", "box", p.MONEY),
+    ("Client", "clients:new", "users", None),
+    ("Project", "projects:new", "jobs", None),
+    ("Post", "social:post-new", "camera", None),
 ]
 
 
@@ -68,7 +81,25 @@ def nav(request):
             if i["url"] == reverse("inbox:inbox"):
                 i["badge"] = attention_count()
     can = {"money": everything or staff.role in p.MONEY, "admin": everything or staff.role in p.ADMINS}
-    return {"nav": groups, "can": can}
+    quick = [{"label": label, "url": reverse(name), "icon": icon}
+             for label, name, icon, roles in QUICK_CREATE if everything or roles is None or staff.role in roles]
+    # breadcrumbs: the menu group and item this page is under; base.html adds the page's own title after them
+    crumbs = []
+    if best:
+        group = next(g for g in groups if best in g["items"])
+        crumbs = [{"label": group["title"], "url": ""}, {"label": best["label"], "url": best["url"]}]
+    from apps.reports.alerts import alerts
+
+    from .templatetags.ui import icon as icon_svg
+
+    palette = [{"label": f"New {q['label'].lower()}", "url": q["url"], "icon": str(icon_svg(q["icon"])), "hint": "Create",
+                "kind": "new"} for q in quick]
+    palette += [{"label": f"Go to {i['label']}", "url": i["url"], "icon": str(icon_svg(i["icon"])), "hint": g["title"],
+                 "kind": "go"} for g in groups for i in g["items"]]
+
+    return {"nav": groups, "can": can, "quick_create": quick, "crumbs": crumbs,
+            "crumbs_at_item": bool(best) and best["url"] == request.path,
+            "alerts": alerts(staff.role, money=can["money"], admin=can["admin"]), "palette_actions": palette}
 
 
 def brand(request):

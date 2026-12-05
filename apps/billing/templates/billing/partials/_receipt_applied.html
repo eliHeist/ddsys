@@ -15,7 +15,7 @@
   {% endif %}
   {% if receipt.status == "valid" %}
     <div class="flex items-center justify-between gap-3 border-t border-box-border px-5 py-3 text-sm font-semibold">
-      <span>Credit left</span><span class="tabular-nums {% if receipt.credit %}text-accent{% endif %}">{{ receipt.credit|money:receipt.currency }}</span>
+      <span>Credit left</span><span class="tabular-nums {% if receipt.credit %}text-fg{% endif %}">{{ receipt.credit|money:receipt.currency }}</span>
     </div>
     {% if receipt.credit and not open_invoices %}<p class="px-5 pb-4 text-xs text-muted">{{ receipt.client }} has no open invoice to use it on yet.</p>{% endif %}
   {% endif %}

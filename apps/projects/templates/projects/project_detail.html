@@ -10,6 +10,7 @@
       <c-ui.badge color="ink">{{ project.get_kind_display }}</c-ui.badge>
       <c-status status="{{ project.status }}" label="{{ project.get_status_display }}" />
       {% if project.client %}<a class="link" href="{% url 'clients:detail' project.client_id %}">{{ project.client }}</a>{% endif %}
+      <c-service-tags :services="project.services.all" size="md" />
       {% if project.code %}<code class="text-xs">{{ project.code }}</code>{% endif %}
       {% if project.lead %}· led by {% firstof project.lead.get_full_name project.lead.email %}{% endif %}
       {% if project.due_date %}· due {{ project.due_date|date:"j M Y" }}{% endif %}

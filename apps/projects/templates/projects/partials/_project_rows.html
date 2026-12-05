@@ -6,7 +6,8 @@
       <tbody>
         {% for p in page_obj %}
           <tr>
-            <td><a class="link" href="{% url 'projects:detail' p.pk %}">{{ p.title }}</a></td>
+            <td><a class="link" href="{% url 'projects:detail' p.pk %}">{{ p.title }}</a>
+              {% if p.services.all %}<div class="mt-0.5"><c-service-tags :services="p.services.all" /></div>{% endif %}</td>
             <td>{% if products %}<code class="text-xs">{{ p.code }}</code>{% elif p.client %}{{ p.client }}{% else %}<span class="text-muted">Dakdot · internal</span>{% endif %}</td>
             <td>{% firstof p.lead.get_full_name p.lead.email "-" %}</td>
             <td>{{ p.due_date|date:"d/m/Y"|default:"-" }}</td>

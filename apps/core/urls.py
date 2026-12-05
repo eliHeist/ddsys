@@ -20,6 +20,7 @@ urlpatterns = [
     path("integrations/<slug:slug>/callback/", views.integration_callback, name="integration-callback"),
     path("integrations/<slug:slug>/disconnect/", views.integration_disconnect, name="integration-disconnect"),
     path("shared/<str:token>/", views.shared_file, name="shared-file"),
+    path("design/", views.design, name="design"),
     path("api-keys/", api_views.key_list, name="api-keys"),
     path("api-keys/new/", api_views.key_create, name="api-key-new"),
     path("api-keys/<int:pk>/revoke/", api_views.key_revoke, name="api-key-revoke"),

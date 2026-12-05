@@ -2,21 +2,32 @@
 Filter tabs plus a live search box above a list. The search refreshes only the rows (#{{ target }}),
 keeping the chosen tab; the views answer that request with the rows partial (wants_partial).
     <c-list-toolbar target="invoice-rows" q="{{ q }}" status="{{ status }}" :tabs="tabs" placeholder="Search invoices" />
-`tabs` is a list of (value, label); leave it out for a search box alone.
+`tabs` is a list of (value, label); leave it out for a search box alone. With `:services` (Service objects) a
+second row of chips filters by service (?service=<code>), keeping the tab; `service` is the chosen code.
 {% endcomment %}
-<c-vars target="" q="" status="" tabs="" placeholder="Search" />
+<c-vars target="" q="" status="" tabs="" placeholder="Search" :services="None" service="" />
 
 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
   {% if tabs %}
-    <nav class="flex flex-wrap gap-1 text-sm" aria-label="Filter">
+    <nav class="segmented" aria-label="Filter">
       {% for value, label in tabs %}
-        <a href="?status={{ value }}"
-           class="rounded-control px-3 py-1.5 {% if status == value %}bg-accent text-accent-foreground{% else %}text-muted hover:bg-ink-200 dark:hover:bg-ink-800{% endif %}">{{ label }}</a>
+        <a href="?status={{ value }}{% if service %}&service={{ service }}{% endif %}" {% if status == value %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+  {% if services %}
+    <nav class="flex flex-wrap items-center gap-1.5 text-[13px]" aria-label="Filter by service">
+      {% for s in services %}
+        <a href="?status={{ status }}{% if service != s.code %}&service={{ s.code }}{% endif %}" {% if service == s.code %}aria-current="true"{% endif %}
+           class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 transition-colors {% if service == s.code %}border-fg text-fg{% else %}border-rule text-muted hover:text-fg{% endif %}">
+          <span class="size-2 rounded-full" style="background: var(--color-service-{{ s.code }})" aria-hidden="true"></span>{{ s.name }}
+        </a>
       {% endfor %}
     </nav>
   {% endif %}
   <form class="w-full sm:w-72" hx-get="" hx-target="#{{ target }}" hx-swap="outerHTML" hx-trigger="input changed delay:250ms, search, submit" hx-push-url="true">
     <input type="hidden" name="status" value="{{ status }}">
+    {% if service %}<input type="hidden" name="service" value="{{ service }}">{% endif %}
     <c-ui.input type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" autocomplete="off" />
   </form>
 </div>

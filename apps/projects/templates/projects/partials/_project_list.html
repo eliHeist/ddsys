@@ -1,11 +1,11 @@
 {% load ui %}
 {% if projects %}
-  <ul class="divide-y divide-box-border">
+  <ul class="divide-y divide-rule">
     {% for p in projects %}
       <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
         <div class="min-w-0">
           <a class="link" href="{% url 'projects:detail' p.pk %}">{{ p.title }}</a>
-          <span class="block text-xs text-muted">{% if p.due_date %}Due {{ p.due_date|date:"j M Y" }}{% else %}No due date{% endif %}</span>
+          <span class="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">{% if p.client %}{{ p.client }} · {% endif %}{% if p.due_date %}Due {{ p.due_date|date:"j M Y" }}{% else %}No due date{% endif %}<c-service-tags :services="p.services.all" /></span>
         </div>
         <c-status status="{{ p.status }}" label="{{ p.get_status_display }}" size="sm" />
       </li>
