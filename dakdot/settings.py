@@ -203,6 +203,8 @@ if not SECRETS_KEY and (DEBUG or TESTING):
     SECRETS_KEY = base64.urlsafe_b64encode(hashlib.sha256(SECRET_KEY.encode()).digest()).decode()
 
 BRAND_NAME = env("BRAND_NAME", default="Dakdot")
+# Dakdot's public address, e.g. https://dakdot.up.railway.app: links Meta fetches files from, and OAuth return URLs
+SITE_URL = env("SITE_URL", default="http://localhost:8000").rstrip("/")
 
 # "Draft with AI" on estimates (apps/pricing/ai). anthropic (default) or openai; empty key = the button is hidden.
 AI_PROVIDER = env("AI_PROVIDER", default="anthropic")
@@ -219,6 +221,11 @@ META_WEBHOOK_VERIFY_TOKEN = env("META_WEBHOOK_VERIFY_TOKEN", default="")
 WHATSAPP_PHONE_NUMBER_ID = env("WHATSAPP_PHONE_NUMBER_ID", default="")
 WHATSAPP_BUSINESS_ACCOUNT_ID = env("WHATSAPP_BUSINESS_ACCOUNT_ID", default="")
 WHATSAPP_ACCESS_TOKEN = env("WHATSAPP_ACCESS_TOKEN", default="")
+# Instagram (Instagram API with Instagram Login): the app's Instagram app ID and secret. The account itself is
+# connected with a button (Admin > Integrations > Instagram); its token is stored encrypted in the database.
+INSTAGRAM_APP_ID = env("INSTAGRAM_APP_ID", default="")
+INSTAGRAM_APP_SECRET = env("INSTAGRAM_APP_SECRET", default="")
+INSTAGRAM_HUMAN_AGENT = env.bool("INSTAGRAM_HUMAN_AGENT", default=False)  # people may reply up to 7 days (Meta approval)
 # The webhook drafts replies itself right after answering Meta; tests switch it off (process_inbox covers it).
 INBOX_BACKGROUND_TASKS = not TESTING
 DEFAULT_CURRENCY = "UGX"

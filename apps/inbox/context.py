@@ -74,6 +74,9 @@ def build(conversation):
         convo.append(f"{who} ({m.sent_at or m.created_at:%d %b %H:%M}): {text}")
     name = f" They call themselves \"{conversation.profile_name}\"." if conversation.profile_name else ""
     parts.append(f"<conversation>{name}\n" + "\n".join(convo) + "\n</conversation>")
+    channel = ("Instagram direct messages: keep it short and friendly; a PDF can be attached the same way"
+               if conversation.channel == "instagram" else "WhatsApp")
+    parts.append(f"<channel>{channel}</channel>")
     parts.append("Draft Dakdot's reply to the client's latest message(s).")
     return Context("\n\n".join(parts), amounts, documents)
 

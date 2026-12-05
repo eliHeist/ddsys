@@ -8,22 +8,26 @@ from django.urls import reverse
 from apps.clients.models import Client
 from apps.core.http import arender, paginate, service_errors, staff_required, toast
 
-from .. import selectors, services, whatsapp
+from .. import channels, selectors, services
+from ..channels import whatsapp
 from ..ai.replier import get_replier
 from ..models import Message
 from ..phones import pretty
 
 
 async def _list_context(request):
-    tab, q = request.GET.get("status", ""), request.GET.get("q", "").strip()
-    page_obj = await paginate(selectors.conversations(tab, q), request, per_page=30)
-    return {"page_obj": page_obj, "status": tab, "q": q, "tabs": selectors.TABS}
+    tab, q, channel = request.GET.get("status", ""), request.GET.get("q", "").strip(), request.GET.get("channel", "")
+    page_obj = await paginate(selectors.conversations(tab, q, channel), request, per_page=30)
+    return {"page_obj": page_obj, "status": tab, "q": q, "tabs": selectors.TABS, "channel_filter": channel,
+            "channel_choices": [("", "All")] + [(c.NAME, c.NAME.title() if c.NAME != "whatsapp" else "WhatsApp")
+                                                for c in channels.CHANNELS.values()]}
 
 
 async def _thread_context(request, conv):
     chat, draft = await selectors.thread(conv)
     templates = []
-    if not conv.window_open and whatsapp.configured():
+    channel = channels.get(conv.channel)
+    if channel.HAS_TEMPLATES and not conv.window_open and whatsapp.configured():
         try:
             templates = await sync_to_async(whatsapp.templates)()
         except Exception:  # noqa: BLE001 - the page still works without them
@@ -35,7 +39,8 @@ async def _thread_context(request, conv):
             "draft_document": draft.document_ref if draft else "", "signature": signature,
             "panel": await selectors.client_panel(conv.client), "templates": templates,
             "clients": await selectors.client_choices() if conv.client_id is None else [],
-            "ai": get_replier() is not None}
+            "ai": get_replier() is not None, "channel": channel,
+            "can_reply": channel.can_reply(conv, human=True)}
 
 
 @staff_required()
@@ -48,7 +53,7 @@ async def inbox(request, pk=None):
     if pk is not None:
         conv = await selectors.conversation(pk)
         context.update(await _thread_context(request, conv))
-    context["configured"] = whatsapp.configured()
+    context["configured"] = await sync_to_async(lambda: any(c.configured() for c in channels.CHANNELS.values()))()
     return await arender(request, "inbox/inbox.html", context)
 
 

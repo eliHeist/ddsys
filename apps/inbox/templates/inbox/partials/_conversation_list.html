@@ -5,7 +5,7 @@
       <ul class="divide-y divide-box-border">
         {% for c in page_obj %}
           <li>
-            <a href="{% url 'inbox:conversation' c.pk %}?status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+            <a href="{% url 'inbox:conversation' c.pk %}?status={{ status }}{% if channel_filter %}&channel={{ channel_filter }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
                class="block px-4 py-3 hover:bg-ink-100 dark:hover:bg-ink-800/50 {% if conv and conv.pk == c.pk %}bg-ink-100 dark:bg-ink-800/60{% endif %}">
               <div class="flex items-center justify-between gap-2">
                 <span class="truncate text-sm font-medium">{{ c.name }}</span>
@@ -13,6 +13,7 @@
               </div>
               <p class="mt-0.5 truncate text-xs text-muted">{% if c.preview_direction == "out" %}You: {% endif %}{% if c.preview %}{{ c.preview }}{% else %}[{{ c.preview_kind|default:"message" }}]{% endif %}</p>
               <div class="mt-1 flex flex-wrap gap-1">
+                <c-ui.badge color="{% if c.channel == 'instagram' %}blue{% else %}green{% endif %}" size="sm">{{ c.get_channel_display }}</c-ui.badge>
                 {% if c.status == "needs_reply" %}<c-ui.badge color="red" size="sm">Needs a reply</c-ui.badge>
                 {% elif c.status == "waiting" %}<c-ui.badge color="amber" size="sm">Draft waiting</c-ui.badge>{% endif %}
                 {% if not c.client_id %}<c-ui.badge color="ink" size="sm">Unknown number</c-ui.badge>{% endif %}

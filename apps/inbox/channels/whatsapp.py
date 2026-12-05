@@ -1,7 +1,9 @@
 """WhatsApp Business Platform (Meta's Cloud API): sending, media, templates, and reading webhooks.
-Sync (services run in worker threads). Tests replace `transport` with an httpx2.MockTransport."""
+A channel (see channels/__init__.py). Sync (services run in worker threads). Tests replace `transport` with an
+httpx2.MockTransport."""
 import hashlib
 import hmac
+from datetime import timedelta
 
 import httpx2
 from django.conf import settings
@@ -10,6 +12,10 @@ from django.core.exceptions import ValidationError
 
 transport = None  # tests: httpx2.MockTransport(handler)
 TIMEOUT = 30.0
+NAME = "whatsapp"
+WEBHOOK_OBJECT = "whatsapp_business_account"
+HAS_TEMPLATES = True
+HUMAN_WINDOW = timedelta(hours=24)  # people and Claude alike; after it, only approved templates
 
 
 def configured():
@@ -47,17 +53,22 @@ def _send(payload):
     return _call("POST", f"{settings.WHATSAPP_PHONE_NUMBER_ID}/messages", json=body).json()["messages"][0]["id"]
 
 
-def send_text(to, text):
-    return _send({"to": to, "type": "text", "text": {"body": text, "preview_url": False}})
+def send_text(conversation, text, *, human=False):
+    return _send({"to": conversation.external_id, "type": "text", "text": {"body": text, "preview_url": False}})
 
 
-def send_document(to, data, filename, caption=""):
+def send_document(conversation, document, caption="", *, human=False):
+    """One of our PDFs, uploaded to WhatsApp and sent as a document."""
+    from . import document_pdf
+
+    filename, data = document_pdf(document)
     media_id = upload(data, "application/pdf", filename)
-    document = {"id": media_id, "filename": filename, **({"caption": caption} if caption else {})}
-    return _send({"to": to, "type": "document", "document": document})
+    payload = {"id": media_id, "filename": filename, **({"caption": caption} if caption else {})}
+    return _send({"to": conversation.external_id, "type": "document", "document": payload}), filename
 
 
-def send_template(to, name, language, params):
+def send_template(conversation, name, language, params):
+    to = conversation.external_id
     template = {"name": name, "language": {"code": language}}
     if params:
         template["components"] = [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}]
@@ -100,9 +111,13 @@ def templates():
 
 def signature_ok(body, header):
     """Meta signs each webhook with the app secret: X-Hub-Signature-256: sha256=<hex>."""
-    if not settings.META_APP_SECRET or not header or not header.startswith("sha256="):
+    return signed_with(settings.META_APP_SECRET, body, header)
+
+
+def signed_with(secret, body, header):
+    if not secret or not header or not header.startswith("sha256="):
         return False
-    expected = hmac.new(settings.META_APP_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, header.removeprefix("sha256="))
 
 
@@ -133,7 +148,7 @@ def _content(message):
 
 def parse(payload):
     """A webhook's messages and status updates, for our number only:
-    messages: [{wa_id, name, id, timestamp, kind, body, media_id, media_name}]
+    messages: [{contact, name, id, timestamp (seconds), kind, body, media_id, media_name, direction}]
     statuses: [{id, status, timestamp, error}]"""
     messages, statuses = [], []
     for entry in payload.get("entry", []):
@@ -147,12 +162,21 @@ def parse(payload):
             names = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in value.get("contacts", [])}
             for m in value.get("messages", []):
                 kind, body, media_id, media_name = _content(m)
-                messages.append({"wa_id": m["from"], "name": names.get(m["from"], ""), "id": m["id"],
+                messages.append({"contact": m["from"], "name": names.get(m["from"], ""), "id": m["id"],
                                  "timestamp": int(m.get("timestamp", 0)), "kind": kind, "body": body,
-                                 "media_id": media_id, "media_name": media_name})
+                                 "media_id": media_id, "media_name": media_name, "direction": "in"})
             for s in value.get("statuses", []):
                 errors = s.get("errors") or [{}]
                 error = errors[0].get("error_data", {}).get("details") or errors[0].get("message") or errors[0].get("title", "")
                 statuses.append({"id": s["id"], "status": s.get("status", ""), "timestamp": int(s.get("timestamp", 0)),
                                  "error": error})
     return messages, statuses
+
+
+def profile(contact):
+    """WhatsApp gives the name in every webhook; nothing to fetch."""
+    return None
+
+
+def can_reply(conversation, *, human):
+    return conversation.window_open

@@ -12,10 +12,11 @@ WINDOW = timedelta(hours=24)  # WhatsApp: free replies only within 24 hours of t
 
 class Channel(models.TextChoices):
     WHATSAPP = "whatsapp", "WhatsApp"
+    INSTAGRAM = "instagram", "Instagram"
 
 
 class Conversation(TimeStampedModel):
-    """One person on one channel: a WhatsApp number. Linked to a client when the number is theirs."""
+    """One person on one channel: a WhatsApp number or an Instagram user. Linked to a client when it is theirs."""
 
     class Status(models.TextChoices):
         NEEDS_REPLY = "needs_reply", "Needs a reply"
@@ -26,8 +27,9 @@ class Conversation(TimeStampedModel):
     ATTENTION = (Status.NEEDS_REPLY, Status.WAITING)
 
     channel = models.CharField(max_length=15, choices=Channel.choices, default=Channel.WHATSAPP)
-    external_id = models.CharField(max_length=40, help_text="WhatsApp: the number in international form, digits only")
-    profile_name = models.CharField(max_length=120, blank=True, help_text="The name they gave WhatsApp")
+    external_id = models.CharField(max_length=40, help_text="WhatsApp: the number in international form, digits only. "
+                                                            "Instagram: their Instagram-scoped id")
+    profile_name = models.CharField(max_length=120, blank=True, help_text="WhatsApp: their name. Instagram: @username")
     client = models.ForeignKey("clients.Client", null=True, blank=True, on_delete=models.SET_NULL,
                                related_name="conversations")
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.NEEDS_REPLY)

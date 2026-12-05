@@ -14,7 +14,7 @@
         {% if m.body %}<p class="whitespace-pre-line break-words">{{ m.body }}</p>{% endif %}
         <p class="mt-1 text-right text-[11px] text-muted">
           {{ m.sent_at|default:m.created_at|date:"d/m H:i" }}
-          {% if m.direction == "out" %}· {% if m.sent_by %}{% firstof m.sent_by.get_full_name m.sent_by.email %}{% else %}Claude (automatic){% endif %}
+          {% if m.direction == "out" %}· {% if m.sent_by %}{% firstof m.sent_by.get_full_name m.sent_by.email %}{% elif m.from_app %}from the {{ conv.get_channel_display }} app{% else %}Claude (automatic){% endif %}
             · {% if m.status == "failed" %}<span class="text-red-600">failed</span>{% else %}{{ m.get_status_display|lower }}{% endif %}{% endif %}
         </p>
         {% if m.status == "failed" %}

@@ -28,6 +28,25 @@
   </c-section>
 
   <aside class="grid content-start gap-4">
+    {% if item.connect %}
+      <c-section title="Account" :padded="True">
+        {% if account %}
+          <p class="text-sm">Connected: <strong>@{{ account.username|default:account.account_id }}</strong></p>
+          <p class="mt-1 text-xs text-muted">By {% firstof account.connected_by.get_full_name account.connected_by.email "-" %}{% if account.days_left is not None %} · renews itself; expires in {{ account.days_left }} days if it can't{% endif %}</p>
+          {% if account.last_error %}<p class="mt-2 text-xs text-red-600">{{ account.last_error }}</p>{% endif %}
+          {% if account.days_left is not None and account.days_left < 7 %}<p class="mt-2 text-xs text-red-600">Renewing has not worked: press Connect again before it expires.</p>{% endif %}
+          <div class="mt-3 flex flex-wrap gap-2">
+            <c-ui.button size="sm" href="{% url 'core:integration-connect' item.slug %}">Connect again</c-ui.button>
+            <form method="post" action="{% url 'core:integration-disconnect' item.slug %}" onsubmit="return confirm('Disconnect? Dakdot stops receiving and sending messages for this account.')">{% csrf_token %}
+              <c-ui.button type="submit" size="sm" variant="danger" :outlined="True">Disconnect</c-ui.button>
+            </form>
+          </div>
+        {% else %}
+          <p class="mb-3 text-sm text-muted">Not connected. After steps 1 to 4, sign in as Dakdot's account.</p>
+          <c-ui.button variant="primary" size="sm" href="{% url 'core:integration-connect' item.slug %}">Connect {{ item.name }}</c-ui.button>
+        {% endif %}
+      </c-section>
+    {% endif %}
     <c-section title="Settings" :padded="True">
       <p class="mb-3 text-xs text-muted [&_code]:rounded [&_code]:bg-ink-100 [&_code]:px-1 dark:[&_code]:bg-ink-800">{{ env_help }}</p>
       <ul class="grid gap-3">

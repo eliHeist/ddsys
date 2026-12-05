@@ -11,7 +11,7 @@ from .models import Conversation, Message
 TABS = [("", "Needs a person"), ("waiting", "Drafts waiting"), ("all", "All")]
 
 
-def conversations(tab="", query=""):
+def conversations(tab="", query="", channel=""):
     last = Message.objects.filter(conversation=OuterRef("pk")).exclude(status=Message.Status.DRAFT) \
         .order_by("-created_at", "-pk")
     qs = Conversation.objects.select_related("client").annotate(
@@ -21,6 +21,8 @@ def conversations(tab="", query=""):
         qs = qs.filter(status=Conversation.Status.WAITING)
     elif tab != "all":
         qs = qs.filter(status__in=Conversation.ATTENTION)
+    if channel:
+        qs = qs.filter(channel=channel)
     if query:
         qs = qs.filter(Q(profile_name__icontains=query) | Q(external_id__icontains=query.lstrip("+").replace(" ", ""))
                        | Q(client__name__icontains=query))

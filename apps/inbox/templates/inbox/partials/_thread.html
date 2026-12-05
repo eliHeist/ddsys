@@ -5,11 +5,12 @@
     <c-section :padded="True">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="text-base font-semibold">{{ conv.name }}</h2>
-          <p class="text-xs text-muted">{{ number }}{% if conv.profile_name and conv.client_id %} · “{{ conv.profile_name }}” on WhatsApp{% endif %}</p>
+          <h2 class="flex items-center gap-2 text-base font-semibold">{{ conv.name }} <c-ui.badge color="{% if conv.channel == 'instagram' %}blue{% else %}green{% endif %}" size="sm">{{ conv.get_channel_display }}</c-ui.badge></h2>
+          <p class="text-xs text-muted">{% if conv.channel == "instagram" %}{% if conv.profile_name %}@{{ conv.profile_name }}{% endif %}{% else %}{{ number }}{% if conv.profile_name and conv.client_id %} · “{{ conv.profile_name }}” on WhatsApp{% endif %}{% endif %}</p>
           <p class="mt-1 text-xs {% if conv.window_open %}text-muted{% else %}text-amber-700 dark:text-amber-300{% endif %}">
             {% if conv.window_open %}You can reply freely until {{ conv.window_closes_at|date:"D H:i" }}.
-            {% elif conv.last_inbound_at %}More than 24 hours since their last message: only an approved template can be sent.{% endif %}
+            {% elif can_reply %}More than 24 hours since their last message: you can still reply (Instagram's human agent window, 7 days); Claude can't.
+            {% elif conv.last_inbound_at %}More than 24 hours since their last message: {% if channel.HAS_TEMPLATES %}only an approved template can be sent.{% else %}Instagram allows no message until they write again.{% endif %}{% endif %}
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -31,7 +32,7 @@
     {% include "inbox/partials/_poller.html" %}
     {% include "inbox/partials/_draft.html" %}
 
-    {% if conv.window_open %}
+    {% if can_reply %}
       <c-section title="{% if draft %}Or write your own{% else %}Reply{% endif %}" :padded="True">
         <form hx-post="{% url 'inbox:reply' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" class="grid gap-2">
           {% csrf_token %}
@@ -47,7 +48,7 @@
           </div>
         </form>
       </c-section>
-    {% elif conv.last_inbound_at %}
+    {% elif conv.last_inbound_at and channel.HAS_TEMPLATES %}
       <c-section title="Send an approved template" :padded="True">
         {% for t in templates %}
           <form hx-post="{% url 'inbox:template' conv.pk %}" hx-target="#thread" hx-swap="outerHTML" class="grid gap-2 border-b border-box-border py-3 first:pt-0 last:border-0">

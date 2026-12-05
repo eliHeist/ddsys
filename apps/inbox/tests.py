@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 from datetime import date, timedelta
+from unittest import mock
 from decimal import Decimal
 
 import httpx2
@@ -18,7 +19,8 @@ from apps.clients.models import Client
 from apps.core.models import StaffProfile
 from apps.finance.models import Account
 
-from . import context, phones, services, whatsapp
+from . import context, phones, services
+from .channels import whatsapp
 from .ai.schemas import ReplyDraft
 from .models import Conversation, Message
 
@@ -440,3 +442,185 @@ class CatchUpLimitsTests(InboxTestCase):
         Message.objects.get(kind="image").media.delete()
         with self.settings(AZURE_MEDIA_CONTAINER="dakdot-media"):
             self.assertTrue(services.shared_media_storage())
+
+
+# --- Instagram ---
+
+from apps.core.models import ConnectedAccount  # noqa: E402
+
+from .channels import instagram  # noqa: E402
+
+INSTAGRAM = dict(INSTAGRAM_APP_ID="ig-app", INSTAGRAM_APP_SECRET="ig-secret", SITE_URL="https://dakdot.test",
+                 INSTAGRAM_HUMAN_AGENT=False)
+OURS = "1789"
+
+
+def ig_payload(sender="5550001", text="Hi from Instagram", mid="ig.mid.1", echo=False, attachments=None, deleted=False):
+    message = {"mid": mid}
+    if text:
+        message["text"] = text
+    if attachments:
+        message["attachments"] = attachments
+    if echo:
+        message["is_echo"] = True
+    if deleted:
+        message["is_deleted"] = True
+    sender_id, recipient_id = (OURS, sender) if echo else (sender, OURS)
+    return {"object": "instagram", "entry": [{"id": OURS, "time": 1, "messaging": [
+        {"sender": {"id": sender_id}, "recipient": {"id": recipient_id}, "timestamp": int(timezone.now().timestamp() * 1000),
+         "message": message}]}]}
+
+
+class FakeInstagram:
+    def __init__(self):
+        self.sent, self.count = [], 0
+
+    def __call__(self, request):
+        url, path = str(request.url), request.url.path
+        if path.endswith("/me/messages"):
+            self.count += 1
+            self.sent.append(json.loads(request.content))
+            return httpx2.Response(200, json={"recipient_id": "5550001", "message_id": f"ig.out{self.count}"})
+        if "oauth/access_token" in url:
+            return httpx2.Response(200, json={"data": [{"access_token": "short-token", "user_id": OURS}]})
+        if path.endswith("/access_token"):
+            return httpx2.Response(200, json={"access_token": "long-token", "token_type": "bearer", "expires_in": 5184000})
+        if path.endswith("/refresh_access_token"):
+            return httpx2.Response(200, json={"access_token": "fresh-token", "expires_in": 5184000})
+        if path.endswith("/subscribed_apps"):
+            return httpx2.Response(200, json={"success": True})
+        if path.endswith("/me"):
+            return httpx2.Response(200, json={"user_id": OURS, "username": "dakdot.creations", "account_type": "BUSINESS"})
+        if path.endswith("/5550001"):
+            return httpx2.Response(200, json={"username": "olympus_school", "name": "Olympus"})
+        if "cdn.example" in url:
+            return httpx2.Response(200, content=b"\xff\xd8jpeg", headers={"content-type": "image/jpeg"})
+        return httpx2.Response(404, json={"error": {"message": "unknown"}})
+
+
+@override_settings(**META, **INSTAGRAM)
+class InstagramTests(InboxTestCase):
+    def setUp(self):
+        super().setUp()
+        self.ig = FakeInstagram()
+        instagram.transport = httpx2.MockTransport(self.ig)
+        self.addCleanup(setattr, instagram, "transport", None)
+        acct = ConnectedAccount(provider="instagram", account_id=OURS, username="dakdot.creations",
+                                expires_at=timezone.now() + timedelta(days=50), refreshed_at=timezone.now())
+        acct.token = "long-token"
+        acct.save()
+        self.client_.instagram = "olympus_school"
+        self.client_.save()
+
+    def post_webhook(self, payload, secret="ig-secret"):
+        body = json.dumps(payload).encode()
+        signature = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        return self.client.post(reverse("inbox:webhook-meta"), body, content_type="application/json",
+                                headers={"X-Hub-Signature-256": signature})
+
+    def ig_conversation(self):
+        return Conversation.objects.get(channel="instagram")
+
+    def test_webhook_signed_with_the_instagram_secret(self):
+        self.assertEqual(self.post_webhook(ig_payload(), secret="app-secret").status_code, 403)  # WhatsApp's secret
+        self.assertEqual(self.post_webhook(ig_payload()).status_code, 200)
+        self.assertEqual(self.post_webhook(ig_payload()).status_code, 200)  # stored once
+        conv = self.ig_conversation()
+        self.assertEqual((conv.external_id, conv.messages.get().body), ("5550001", "Hi from Instagram"))
+
+    def test_username_looked_up_and_client_linked(self):
+        result = services.receive.sync(ig_payload())
+        self.assertEqual(result["profiles"], [self.ig_conversation().pk])
+        conv = services.fetch_profile.sync(result["profiles"][0])
+        self.assertEqual((conv.profile_name, conv.client), ("olympus_school", self.client_))
+
+    def test_echoes(self):
+        services.receive.sync(ig_payload())
+        conv = self.ig_conversation()
+        services.reply.sync(conv, self.staff, body="Hello from Dakdot")
+        services.receive.sync(ig_payload(mid="ig.out1", text="Hello from Dakdot", echo=True))  # our own: not again
+        services.receive.sync(ig_payload(mid="ig.phone.1", text="Typed on the phone", echo=True))
+        outs = list(conv.messages.filter(direction="out").order_by("pk"))
+        self.assertEqual([(m.body, m.from_app) for m in outs], [("Hello from Dakdot", False), ("Typed on the phone", True)])
+        self.assertTrue(Conversation.objects.get(pk=conv.pk).ai_paused)
+        services.receive.sync(ig_payload(mid="ig.phone.1", deleted=True, text=""))
+        self.assertEqual(Message.objects.get(external_id="ig.phone.1").body, "[They deleted this message]")
+
+    def test_attachment_downloaded(self):
+        result = services.receive.sync(ig_payload(text="", attachments=[{"type": "image", "payload": {"url": "https://cdn.example/p.jpg"}}]))
+        message = services.download_media.sync(result["media"][0])
+        self.assertEqual(message.kind, "image")
+        self.assertTrue(message.media.name.endswith(".jpg"))
+        message.media.delete()
+
+    def test_claude_answers_on_instagram(self):
+        services.receive.sync(ig_payload(text="Hello"))
+        message = self.draft(FakeReplier(), conv=self.ig_conversation())
+        message.refresh_from_db()
+        self.assertEqual(message.status, "sent")
+        self.assertEqual(self.ig.sent[0], {"recipient": {"id": "5550001"}, "message": {"text": "Hello! How can we help?"}})
+        self.assertEqual(self.meta.sent, [])  # nothing went to WhatsApp
+
+    def test_window_and_human_agent(self):
+        services.receive.sync(ig_payload())
+        Conversation.objects.update(last_inbound_at=timezone.now() - timedelta(days=2))
+        conv = self.ig_conversation()
+        with self.assertRaises(ValidationError):
+            services.reply.sync(conv, self.staff, body="Sorry for the delay")
+        with self.assertRaises(ValidationError):
+            services.send_template.sync(conv, self.staff, name="invoice_ready", params=["a", "b"])
+        with self.settings(INSTAGRAM_HUMAN_AGENT=True):
+            services.reply.sync(conv, self.staff, body="Sorry for the delay")
+            self.assertEqual(self.ig.sent[-1]["tag"], "HUMAN_AGENT")
+            self.assertFalse(instagram.can_reply(conv, human=False))  # never Claude
+
+    def test_pdf_through_a_shared_link(self):
+        invoice = self.issued_invoice()
+        services.receive.sync(ig_payload())
+        services.fetch_profile.sync(self.ig_conversation().pk)  # @olympus_school -> the client
+        services.reply.sync(self.ig_conversation(), self.staff, body="Your invoice", document=f"invoice:{invoice.pk}")
+        caption, attachment = self.ig.sent[-2:]
+        self.assertEqual(caption["message"], {"text": "Your invoice"})
+        url = attachment["message"]["attachment"]["payload"]["url"]
+        self.assertTrue(url.startswith("https://dakdot.test/app/settings/shared/"))
+        response = self.client.get(url.removeprefix("https://dakdot.test"))  # no sign-in needed
+        self.assertEqual((response.status_code, response["Content-Type"]), (200, "application/pdf"))
+        from apps.core import sharing
+        with mock.patch.object(sharing, "MAX_AGE", -1):
+            self.assertEqual(self.client.get(url.removeprefix("https://dakdot.test")).status_code, 404)
+
+    def test_connect_with_sign_in(self):
+        ConnectedAccount.objects.all().delete()
+        admin = make_user(StaffProfile.Role.ADMIN, "admin@dakdot.com")
+        self.client.force_login(admin)
+        start = self.client.get(reverse("core:integration-connect", args=["instagram"]))
+        self.assertTrue(start["Location"].startswith("https://www.instagram.com/oauth/authorize?client_id=ig-app"))
+        state = self.client.session["oauth_state"]
+        callback = reverse("core:integration-callback", args=["instagram"])
+        self.client.get(callback, {"state": "forged", "code": "abc"})
+        self.assertFalse(ConnectedAccount.objects.exists())
+        self.client.get(callback, {"state": state, "code": "abc#_"})
+        acct = ConnectedAccount.objects.get()
+        self.assertEqual((acct.username, acct.account_id, acct.token), ("dakdot.creations", OURS, "long-token"))
+        self.assertNotIn("long-token", acct.encrypted_token)  # stored encrypted
+        page = self.client.get(reverse("core:integration", args=["instagram"]))
+        self.assertContains(page, "@dakdot.creations")
+        self.assertContains(page, "https://dakdot.test/app/settings/integrations/instagram/callback/")
+        test = self.client.post(reverse("core:integration-test", args=["instagram"]))
+        self.assertContains(test, "Connected to @dakdot.creations")
+
+    def test_token_renews_before_it_expires(self):
+        self.assertIsNone(instagram.refresh_if_due())  # 50 days left
+        ConnectedAccount.objects.update(expires_at=timezone.now() + timedelta(days=5),
+                                        refreshed_at=timezone.now() - timedelta(days=55))
+        acct = instagram.refresh_if_due()
+        self.assertEqual(acct.token, "fresh-token")
+        self.assertGreater(acct.days_left, 50)
+
+    def test_inbox_pages(self):
+        self.client.force_login(self.staff)
+        services.receive.sync(ig_payload())
+        services.fetch_profile.sync(self.ig_conversation().pk)
+        page = self.client.get(reverse("inbox:conversation", args=[self.ig_conversation().pk]))
+        self.assertContains(page, "@olympus_school")
+        self.assertContains(self.client.get(reverse("inbox:inbox"), {"channel": "instagram", "status": "all"}), "Instagram")

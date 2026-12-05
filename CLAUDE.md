@@ -34,7 +34,7 @@ New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL
 Apps are listed **only** in `dakdot/appsConfig.py`; that list feeds `INSTALLED_APPS` and mounts each app's URLs
 (`app/<x>/`, namespaced). `accounts/` (custom email-login `User`, allauth + MFA) sits at the root; the rest are in `apps/`:
 `core` (company settings, staff roles, shared helpers and components), `clients`, `projects`, `billing` (quotations,
-invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `inbox` (WhatsApp chats), `documents` (PDFs), `reports` (dashboard, search).
+invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `inbox` (WhatsApp and Instagram chats), `documents` (PDFs), `reports` (dashboard, search).
 
 ### Async views + sync services (the key pattern)
 - Views are `async def`. Reads are in each app's `selectors.py` (async ORM). Writes go through `services`
@@ -104,10 +104,18 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `p
 - Project page: "Estimated vs actual" from quoted estimates vs expenses (`ExpenseCategory.cost_category` maps
   expenses to cost types).
 
-### Inbox (apps/inbox): WhatsApp through Meta's Cloud API
-- Meta posts to `inbox:webhook-meta` (`/app/inbox/webhook/meta/`, public, CSRF-exempt, trusted only via
-  `X-Hub-Signature-256` with `META_APP_SECRET`). `services.receive` stores messages once (unique wamid), matches
-  the number to a client (`phones.find_client`: one client's phone field holds it, else unlinked), and status updates.
+### Inbox (apps/inbox): WhatsApp (Meta Cloud API) and Instagram DMs (Instagram API with Instagram Login)
+- Channels in `inbox/channels/` (`whatsapp.py`, `instagram.py`) share one interface (see `channels/__init__.py`);
+  services and views call `channels.get(conv.channel)`, never a channel module directly (templates: WhatsApp only).
+- Meta posts both to `inbox:webhook-meta` (`/app/inbox/webhook/meta/`, public, CSRF-exempt), told apart by the
+  payload's `object`, trusted only via `X-Hub-Signature-256` with that channel's secret (`META_APP_SECRET` /
+  `INSTAGRAM_APP_SECRET`). `services.receive` stores messages once (unique message id), matches WhatsApp numbers to
+  clients (`phones.find_client`) and Instagram usernames to `Client.instagram` (`fetch_profile`). Instagram echoes
+  (messages typed in the phone app) are stored `from_app` and pause automatic replies.
+- Instagram's account is connected with a sign-in button (Integrations > Instagram > Connect, OAuth); the token is
+  stored encrypted in `core.ConnectedAccount` and renewed by `process_inbox` before its 60 days run out. PDFs go
+  as links Instagram fetches: `core.sharing` signed links (1 hour, `core:shared-file`), built from `SITE_URL`.
+  The Instagram API details were written without access to Meta's docs: `channels/instagram.py` marks them (confirm).
 - Claude drafts (`ai/replier.py`, structured `ReplyDraft`) from `context.build`: Dakdot's details, the price
   list's selling prices, the chat, and only for a linked client their documents/balances. Never phone numbers,
   emails, TIN, notes, secrets. Drafting waits `DEBOUNCE` (20 s) after the last message.

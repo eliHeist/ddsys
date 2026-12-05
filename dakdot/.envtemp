@@ -13,6 +13,8 @@ DATABASE_URL=sqlite:///db.sqlite3
 SECRETS_KEY=
 
 BRAND_NAME=Dakdot
+# Dakdot's public https address (Instagram's sign-in returns here and fetches files from it)
+SITE_URL=http://localhost:8000
 MFA_WEBAUTHN_RP_ID=localhost
 
 # Email (console backend prints emails in the terminal)
@@ -57,7 +59,7 @@ AI_MODEL=
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=
 
-# --- Messaging and social media. WhatsApp: the inbox (apps/inbox). Instagram and X: not used yet. ---
+# --- Messaging and social media. WhatsApp and Instagram: the inbox (apps/inbox). X: not used yet. ---
 # Replies Claude may send on its own. False = every reply waits for a person. Sensitive ones (prices, discounts,
 # payments, complaints, deadlines) always wait, whatever this says.
 MESSAGING_AUTO_REPLY=False
@@ -77,12 +79,12 @@ WHATSAPP_BUSINESS_ACCOUNT_ID=
 # whatsapp_business_management. Not the 24-hour test token.
 WHATSAPP_ACCESS_TOKEN=
 
-# Instagram (a Business account linked to the Facebook Page).
-FACEBOOK_PAGE_ID=
-INSTAGRAM_ACCOUNT_ID=
-# System User token with instagram_basic, instagram_content_publish, instagram_manage_messages,
-# pages_show_list, pages_read_engagement. Can be the same token as WhatsApp's if that user has both.
-INSTAGRAM_ACCESS_TOKEN=
+# Instagram DMs (Instagram API with Instagram login). Meta app > Instagram > API setup with Instagram login.
+# The account itself is connected with a button: Admin > Integrations > Instagram > Connect (no token here).
+INSTAGRAM_APP_ID=
+INSTAGRAM_APP_SECRET=
+# True only after Meta approves the human agent feature: people (not Claude) may reply up to 7 days later.
+INSTAGRAM_HUMAN_AGENT=False
 
 # X (developer.x.com > Projects & Apps > your app > Keys and tokens). Posting uses the user's access token and
 # secret (read and write, plus Direct Messages for DMs). Reading DMs needs a paid X API plan.
