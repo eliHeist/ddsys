@@ -54,3 +54,30 @@ things waiting for a person show a count. The mobile drawer uses the same rail, 
     </div>
   {% endif %}
 </nav>
+{% if not drawer %}
+  {# closed rail: one tooltip for every item, fixed to the window so the scrolling item list never clips it #}
+  <div id="rail-tip" class="rail-tip" role="tooltip" hidden></div>
+  <script>
+    (function () {
+      var tip = document.getElementById("rail-tip");
+      var rail = tip.previousElementSibling;
+      function show(event) {
+        var item = event.target.closest && event.target.closest("[data-tip]");
+        if (!item || document.documentElement.classList.contains("rail-open")) return hide();
+        if (event.type === "focusin" && !item.matches(":focus-visible")) return;
+        var box = item.getBoundingClientRect();
+        tip.textContent = item.dataset.tip;
+        tip.style.left = box.right + 12 + "px";
+        tip.style.top = box.top + box.height / 2 + "px";
+        tip.hidden = false;
+      }
+      function hide() { tip.hidden = true; }
+      rail.addEventListener("mouseover", show);
+      rail.addEventListener("focusin", show);
+      rail.addEventListener("mouseleave", hide);
+      rail.addEventListener("focusout", hide);
+      rail.addEventListener("scroll", hide, true);
+      rail.addEventListener("click", hide);
+    })();
+  </script>
+{% endif %}

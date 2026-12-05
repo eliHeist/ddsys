@@ -123,18 +123,12 @@ html.rail-open .app-rail .rail-closed-only,
 html:not(.rail-open) .app-rail:not(.is-drawer) .rail-open-only {
 	display: none;
 }
-/* Closed rail: the label shows as a tooltip on hover or keyboard focus. */
-html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip] {
-	position: relative;
-}
-html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip]:hover::after,
-html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip]:focus-visible::after {
-	content: attr(data-tip);
-	position: absolute;
-	left: calc(100% + 0.75rem);
-	top: 50%;
-	transform: translateY(-50%);
+/* Closed rail: the label shows in one floating tooltip (#rail-tip, placed by cotton/rail.html's script) on hover
+   or keyboard focus. It is fixed to the window, so the rail can keep scrolling its own items without clipping it. */
+.rail-tip {
+	position: fixed;
 	z-index: 60;
+	transform: translateY(-50%);
 	white-space: nowrap;
 	border-radius: 9999px;
 	background: var(--color-fg);
@@ -144,9 +138,13 @@ html:not(.rail-open) .app-rail:not(.is-drawer) [data-tip]:focus-visible::after {
 	font-weight: 500;
 	pointer-events: none;
 }
-/* closed, the tooltips must be able to leave the rail */
-html:not(.rail-open) .app-rail:not(.is-drawer) .rail-scroll {
-	overflow: visible;
+/* the rail scrolls its items on its own, open or closed, without a scrollbar taking room */
+.app-rail .rail-scroll {
+	scrollbar-width: none;
+	overscroll-behavior: contain;
+}
+.app-rail .rail-scroll::-webkit-scrollbar {
+	display: none;
 }
 
 /* Kit surfaces on Dakdot's tokens (unlayered hooks, so the kit's markup stays as shipped): menus are 12px boxes
