@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block content %}
+<c-page-header title="{{ post.title }}" back_url="{% url 'social:planner' %}" back_label="Social">
+  <c-slot name="meta">
+    <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+      <c-status status="{{ post.status }}" domain="post" label="{{ post.get_status_display }}" />
+      <span>Instagram</span>
+      {% if post.scheduled_at and post.status != "published" %}<span>· goes out {{ post.scheduled_at|date:"D j M Y, H:i" }}</span>{% endif %}
+      {% if post.published_at %}<span>· published {{ post.published_at|date:"D j M Y, H:i" }}</span>{% endif %}
+      {% if post.source == "ai" %}<c-ui.badge color="ink" size="sm">Written with Claude</c-ui.badge>{% endif %}
+    </div>
+  </c-slot>
+  {% if post.permalink %}<c-ui.button href="{{ post.permalink }}" target="_blank" rel="noopener">{% icon "external" %} See on Instagram</c-ui.button>{% endif %}
+  {% if can.money %}
+    {% if post.status == "draft" %}
+      <c-ui.button variant="primary" hx-post="{% url 'social:post-approve' post.pk %}" hx-confirm="Approve this post? It goes out on Instagram at its time, as it is now.">{% icon "check" %} Approve</c-ui.button>
+    {% elif post.status == "approved" %}
+      <c-ui.button hx-post="{% url 'social:post-unapprove' post.pk %}">Back to draft</c-ui.button>
+      {% if connected %}<c-ui.button variant="primary" hx-post="{% url 'social:post-publish' post.pk %}" hx-disabled-elt="this" hx-confirm="Post it on Instagram now?">Publish now<span class="htmx-indicator ml-1">…</span></c-ui.button>{% endif %}
+    {% elif post.status == "failed" %}
+      <c-ui.button variant="primary" hx-post="{% url 'social:post-retry' post.pk %}" hx-confirm="Check Instagram first: if the post is already there, don't try again. Try again?">Try again</c-ui.button>
+    {% endif %}
+  {% endif %}
+  {% if post.status == "draft" or post.status == "failed" and can.money %}
+    <c-ui.button variant="danger" :outlined="True" hx-post="{% url 'social:post-delete' post.pk %}" hx-confirm="Delete this post?">Delete</c-ui.button>
+  {% endif %}
+</c-page-header>
+<div id="form-errors" class="mb-3 text-sm empty:hidden" role="alert"></div>
+{% if post.error %}<div class="mb-4 rounded-box border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100">Not published: {{ post.error }}</div>{% endif %}
+{% if post.status == "approved" %}<p class="mb-4 text-sm text-muted">Approved by {% firstof post.approved_by.get_full_name post.approved_by.email %}. Any change sends it back to draft.</p>{% endif %}
+
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <div class="grid content-start gap-4">
+    {% if editable %}
+      <c-section title="The post" :padded="True">
+        <form hx-post="{% url 'social:post-save' post.pk %}" class="grid gap-4" x-data="{ n: {{ post.full_caption|length }} }">
+          {% csrf_token %}
+          {% for field in form.visible_fields %}
+            <div>
+              <c-ui.label for="{{ field.id_for_label }}">{{ field.label }}</c-ui.label>
+              {{ field }}
+              {% if field.help_text %}<p class="mt-1 text-xs text-muted">{{ field.help_text }}</p>{% endif %}
+              {% if field.name == "brief" and ai %}
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <c-ui.button size="sm" type="button" hx-post="{% url 'social:post-write' post.pk %}" hx-include="[name=brief]" hx-disabled-elt="this"
+                    hx-confirm="{% if post.caption %}Replace the caption, hashtags and alt text with Claude's?{% else %}Ask Claude to write it?{% endif %}">Write with Claude<span class="htmx-indicator ml-1">…</span></c-ui.button>
+                  <span class="text-xs text-muted">Sends the brief, Dakdot's details and the price list's selling prices. No client details.</span>
+                </div>
+              {% endif %}
+              {% if field.name == "caption" %}<p class="mt-1 text-xs text-muted">Caption and hashtags together: at most {{ max_caption|number }} characters.</p>{% endif %}
+            </div>
+          {% endfor %}
+          <div class="flex justify-end"><c-ui.button type="submit" variant="primary">Save</c-ui.button></div>
+        </form>
+      </c-section>
+      {% if not ai and can.admin %}<p class="text-xs text-muted">Want Claude to write captions? <a class="link" href="{% url 'core:integration' 'claude' %}">Set up Claude</a>.</p>{% endif %}
+    {% else %}
+      <c-section title="The post" :padded="True">
+        {% if post.brief %}<p class="mb-3 text-xs text-muted">Brief: {{ post.brief }}</p>{% endif %}
+        <p class="whitespace-pre-line text-sm">{{ post.full_caption }}</p>
+        {% if post.alt_text %}<p class="mt-3 text-xs text-muted">Alt text: {{ post.alt_text }}</p>{% endif %}
+      </c-section>
+    {% endif %}
+
+    {% if notes %}
+      <c-section title="Claude's notes: check before approving" :padded="True">
+        <ul class="grid list-disc gap-1 pl-5 text-sm">{% for line in notes %}<li>{{ line }}</li>{% endfor %}</ul>
+      </c-section>
+    {% endif %}
+
+    <c-section title="Pictures" count="{{ images|length }}" :padded="True">
+      {% if images %}
+        <ul class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {% for image in images %}
+            <li class="grid gap-1">
+              <img src="{{ image.prepared.url }}" alt="Picture {{ image.order }}" class="aspect-square w-full rounded object-cover">
+              <div class="flex items-center justify-between text-xs text-muted">
+                <span>{{ image.order }} · {{ image.width }}×{{ image.height }}</span>
+                {% if editable %}<span class="flex gap-1">
+                  {% if not forloop.first %}<button class="hover:text-ink-900 dark:hover:text-white" hx-post="{% url 'social:image-move' image.pk %}" hx-vals='{"step": "up"}' aria-label="Move earlier">←</button>{% endif %}
+                  {% if not forloop.last %}<button class="hover:text-ink-900 dark:hover:text-white" hx-post="{% url 'social:image-move' image.pk %}" hx-vals='{"step": "down"}' aria-label="Move later">→</button>{% endif %}
+                  <button class="text-red-600" hx-post="{% url 'social:image-remove' image.pk %}" hx-confirm="Remove this picture?" aria-label="Remove">✕</button>
+                </span>{% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if editable %}
+        <form hx-post="{% url 'social:post-images' post.pk %}" hx-encoding="multipart/form-data" hx-disabled-elt="find button" class="grid gap-2">
+          {% csrf_token %}
+          <input type="file" name="images" multiple accept="image/*" class="text-sm">
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="fit" value="1"> Fit with white borders</label>
+          <p class="text-xs text-muted">JPEG or PNG, up to 10 per post (2 or more make a carousel). Instagram takes from 4:5 (portrait) to 1.91:1 (landscape): a picture outside that is refused, or fitted with white borders if ticked. Never cropped.</p>
+          <div><c-ui.button type="submit" size="sm">{% icon "plus" %} Add pictures<span class="htmx-indicator ml-1">…</span></c-ui.button></div>
+        </form>
+      {% elif not images %}
+        {% include "core/_ui.html#empty" with message="No pictures." %}
+      {% endif %}
+    </c-section>
+  </div>
+
+  <aside class="grid content-start gap-4">
+    <c-section title="Preview" :padded="True">
+      <div class="overflow-hidden rounded-box border border-ink-200 bg-white text-sm text-ink-900 dark:border-ink-700">
+        <div class="flex items-center gap-2 px-3 py-2"><span class="size-7 rounded-full bg-gradient-to-tr from-amber-400 to-pink-600"></span><span class="font-semibold">{{ BRAND|lower }}</span></div>
+        {% with first=images|first %}
+          {% if first %}<img src="{{ first.prepared.url }}" alt="{{ post.alt_text }}" class="w-full" style="aspect-ratio: {{ first.width }} / {{ first.height }}">{% else %}<div class="grid aspect-square place-items-center bg-ink-100 text-xs text-ink-500">No picture yet</div>{% endif %}
+        {% endwith %}
+        {% if images|length > 1 %}<p class="px-3 pt-2 text-center text-xs text-ink-500">1 of {{ images|length }}</p>{% endif %}
+        <p class="whitespace-pre-line px-3 py-2"><span class="font-semibold">{{ BRAND|lower }}</span> {{ post.full_caption|default:"(no caption yet)" }}</p>
+      </div>
+    </c-section>
+    <c-section title="Who did what" :padded="True">
+      <dl class="grid gap-1 text-xs">
+        <div class="flex justify-between gap-2"><dt class="text-muted">Drafted by</dt><dd>{% firstof post.created_by.get_full_name post.created_by.email "-" %}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-muted">Approved by</dt><dd>{% firstof post.approved_by.get_full_name post.approved_by.email "-" %}</dd></div>
+      </dl>
+    </c-section>
+  </aside>
+</div>
+{% endblock %}

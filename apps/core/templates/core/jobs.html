@@ -51,7 +51,7 @@
   </c-section>
   <c-section title="Windows (Task Scheduler) or Azure" :padded="True">
     <ul class="grid list-disc gap-2 pl-5 text-sm text-muted">
-      <li><strong>Windows:</strong> Task Scheduler › Create Task. Action: program <code>uv</code>, arguments <code>run python manage.py process_inbox</code>, start in <code>{{ base_dir }}</code>. Trigger: daily, repeat every 1 minute for 1 day. A second task for <code>bill_subscriptions</code>, daily.</li>
+      <li><strong>Windows:</strong> Task Scheduler › Create Task. Action: program <code>uv</code>, arguments <code>run python manage.py process_inbox</code>, start in <code>{{ base_dir }}</code>. Trigger: daily, repeat every 1 minute for 1 day. A second task for <code>publish_posts</code>, every 5 minutes, and a third for <code>bill_subscriptions</code>, daily.</li>
       <li><strong>Azure App Service:</strong> a WebJob (triggered, with a CRON schedule such as <code>0 * * * * *</code> for every minute; Azure's schedules have seconds first) running the same commands, or a Function / Logic App that calls them.</li>
     </ul>
   </c-section>

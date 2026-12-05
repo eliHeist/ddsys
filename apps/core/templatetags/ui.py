@@ -16,7 +16,8 @@ PILLS = {
     "red": {"declined", "overdue", "loss", "rejected"},
 }
 # A quotation that is issued is waiting on the client: amber, not the blue of an issued invoice.
-DOMAIN_OVERRIDES = {("quote", "issued"): "amber", ("estimate", "approved"): "blue"}
+DOMAIN_OVERRIDES = {("quote", "issued"): "amber", ("estimate", "approved"): "blue", ("post", "approved"): "blue",
+                    ("post", "publishing"): "amber", ("post", "published"): "green", ("post", "failed"): "red"}
 
 
 # <c-ui.badge> colour names for the pill colours above.
