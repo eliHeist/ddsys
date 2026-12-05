@@ -10,6 +10,7 @@ NAV = [
     ("Work", [
         ("Dashboard", "reports:dashboard", "home", None, True),
         ("Inbox", "inbox:inbox", "chat", None, False),
+        ("Social", "social:planner", "camera", None, False),
         ("Clients", "clients:list", "users", None, False),
         ("Projects", "projects:list", "jobs", None, False),
         ("Products", "projects:products", "layers", None, False),

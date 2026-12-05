@@ -136,6 +136,8 @@ def test_instagram():
 JOBS = [
     ("process_inbox", "Every 1 to 5 minutes", "* * * * *", "*/5 * * * *", timedelta(minutes=15),
      "Inbox catch-up: drafts and media the webhook missed."),
+    ("publish_posts", "Every 5 minutes", "*/5 * * * *", "*/5 * * * *", timedelta(minutes=15),
+     "Posts approved Instagram posts whose time has come."),
     ("bill_subscriptions", "Once a day, 06:00 Kampala", "0 6 * * *", "0 3 * * *", timedelta(days=2),
      "Makes the invoices for subscriptions that fell due."),
 ]
@@ -263,8 +265,9 @@ WHATSAPP = Integration(
 
 INSTAGRAM = Integration(
     slug="instagram", name="Instagram", icon="camera",
-    summary="Instagram DMs in the Inbox, with Claude's drafts. Posting comes next.",
-    used_for="The Inbox: Instagram direct messages beside WhatsApp, with the same drafts and automatic-reply rules.",
+    summary="Instagram DMs in the Inbox, with Claude's drafts, and posts from the Social planner.",
+    used_for="The Inbox (Instagram direct messages beside WhatsApp, same drafts and automatic-reply rules) and Social "
+             "(approved posts go out at their time, through the publish_posts job).",
     webhook="inbox:webhook-meta", connect="instagram",
     settings=[
         Setting("INSTAGRAM_APP_ID", "Meta app › Instagram › API setup with Instagram login › Instagram app ID "
@@ -302,6 +305,10 @@ INSTAGRAM = Integration(
          """Press <strong>Connect Instagram</strong> on this page and sign in as Dakdot's Instagram account, allowing
          messages and content publishing. Dakdot keeps the sign-in (encrypted) and renews it before it expires every
          60 days; this page warns if renewing fails."""),
+        ("Schedule the posting job",
+         """Approved posts are published by <code>manage.py publish_posts</code>, which must run every 5 minutes: see
+         <a class="link" href="{jobs_url}">Scheduled jobs</a>. Instagram fetches the pictures from Dakdot, so
+         <code>SITE_URL</code> must be the public https address."""),
         ("Test, then go live",
          """<em>Test connection</em> should show the account. While the Meta app is in development mode only people
          with a role on the app can message it; switch the app to <em>Live</em> (it needs a privacy policy URL, and

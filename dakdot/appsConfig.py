@@ -19,6 +19,8 @@ app_configs = [
 
 	{ 'app_name': 'apps.inbox', 'url': 'app/inbox/', 'namespace': 'inbox' },
 
+	{ 'app_name': 'apps.social', 'url': 'app/social/', 'namespace': 'social' },
+
 	{ 'app_name': 'apps.finance', 'url': 'app/finance/', 'namespace': 'finance' },
 
 	{ 'app_name': 'apps.documents', 'url': 'app/documents/', 'namespace': 'documents' },

@@ -19,7 +19,7 @@ uv run python manage.py createsuperuser
 uv run uvicorn dakdot.asgi:application --reload --port 8000
 
 # Tests: name the modules (apps/ has no __init__.py, so bare discovery misses them)
-uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests apps.inbox.tests
+uv run python manage.py test apps.billing.tests apps.reports.test_pages apps.api.tests apps.projects.tests apps.pricing.tests apps.inbox.tests apps.social.tests
 ```
 
 Frontend (`static/`, pnpm): `pnpm install`, `pnpm dev`, `pnpm build` (just `vite build`). The build goes to `static/dist`,
@@ -34,7 +34,7 @@ New apps: `uv run djs startapp apps.<name>` (djangosetupheist), then fix the URL
 Apps are listed **only** in `dakdot/appsConfig.py`; that list feeds `INSTALLED_APPS` and mounts each app's URLs
 (`app/<x>/`, namespaced). `accounts/` (custom email-login `User`, allauth + MFA) sits at the root; the rest are in `apps/`:
 `core` (company settings, staff roles, shared helpers and components), `clients`, `projects`, `billing` (quotations,
-invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `inbox` (WhatsApp and Instagram chats), `documents` (PDFs), `reports` (dashboard, search).
+invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `pricing` (price list, estimates), `inbox` (WhatsApp and Instagram chats), `social` (Instagram post planner), `documents` (PDFs), `reports` (dashboard, search).
 
 ### Async views + sync services (the key pattern)
 - Views are `async def`. Reads are in each app's `selectors.py` (async ORM). Writes go through `services`
@@ -127,6 +127,19 @@ invoices, receipts), `finance` (accounts, transactions, expenses, transfers), `p
 - The webhook follows up in an asyncio task (`INBOX_BACKGROUND_TASKS`, off in tests); the AI call runs off the
   shared DB thread (`adraft_reply`). **`manage.py process_inbox` must run every 1–5 minutes** (Railway cron: every 5) for what that misses.
 - Tests: `apps/inbox/tests.py` (Meta = `httpx2.MockTransport` via `whatsapp.transport`, Claude = a fake replier).
+
+### Social (apps/social): the Instagram post planner
+- `Post` (brief, caption, hashtags, alt text, `scheduled_at`, status draft / approved / publishing / published /
+  failed) + `PostImage` (upload and `prepared`: the JPEG for Instagram, 4:5 to 1.91:1, fitted with white borders
+  on request, never cropped: `images.prepare`). One picture = a photo post, 2-10 = a carousel.
+- Anyone drafts; MONEY approves (a post speaks for the company). Any change to an approved post sends it back
+  to draft. Claude writes the caption from the brief (`ai.py`, `CaptionDraft`): sent Dakdot's details, the price
+  list's selling prices and recent captions, never client details; amounts not on the price list or in the brief
+  are flagged in its notes. Only the AI call runs off the shared DB thread (`caption_request` / `apply_caption`).
+- Publishing (`social/instagram.py`, uses the inbox channel's connection): a container per picture (Instagram
+  fetches it from a `core.sharing` link, so `SITE_URL` must be public https), wait for FINISHED, `media_publish`.
+  **`manage.py publish_posts` must run every 5 minutes.** A post is claimed (`publishing`) before publishing, so
+  it never goes out twice; one interrupted mid-way is marked failed for a person to check, never retried alone.
 
 ### Integrations (Admin › Integrations, `apps/core/integrations.py`)
 - In-app setup guides for outside services (Claude, WhatsApp; Instagram and X marked "coming later"): steps, every
